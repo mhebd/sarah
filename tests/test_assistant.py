@@ -1,0 +1,171 @@
+import numpy as np
+import pytest
+
+from sarah.apps import App
+from sarah.assistant import Assistant
+from sarah.audio import FRAME
+from sarah.config import Config
+
+CLAUDE = App("com.anthropic.Claude.desktop", "Claude")
+QUIET = np.zeros(FRAME, dtype=np.int16)
+TALK = np.full(FRAME, 100, dtype=np.int16)
+WAKE = np.full(FRAME, 7, dtype=np.int16)  # the frame on which the fake detector fires
+
+
+class Rig:
+    def __init__(self, transcripts, launches=True, config=Config(), **options):
+        self.transcripts = list(transcripts)
+        self.heard, self.launched, self.said, self.popups, self.events = [], [], [], [], []
+        self.flushes = self.resets = 0
+        self.opened = []  # replies that say an app is opening
+        rig = self
+
+        class Wake:
+            def process(self, frame, speaking):
+                return "hey sarah" if frame[0] == 7 else None
+
+            def reset(self):
+                rig.resets += 1
+
+        class Feedback:
+            say = self.said.append
+            notify = self.popups.append
+
+            @staticmethod
+            def opened(message):
+                rig.said.append(message)
+                rig.opened.append(message)
+
+        def transcribe(audio):
+            self.heard.append(audio)
+            return self.transcripts.pop(0)
+
+        def launch(app):
+            self.launched.append(app)
+            return launches
+
+        def flush():
+            self.flushes += 1
+
+        self.assistant = Assistant(
+            Wake(),
+            lambda frame: bool(frame.any()),
+            transcribe,
+            lambda name: CLAUDE if name == "claude" else None,
+            launch,
+            Feedback(),
+            flush,
+            config,
+            report=self.events.append,
+            **options,
+        )
+
+    def feed(self, *frames):
+        for frame in frames:
+            self.assistant.feed(frame)
+        return self
+
+
+def command(transcripts, **options):
+    """Wake, a little speech, then silence."""
+    return Rig(transcripts, **options).feed(WAKE, *[TALK] * 5, *[QUIET] * 10)
+
+
+def test_opens_the_app():
+    rig = command(["Hey Sarah, open Claude"])
+    assert rig.launched == [CLAUDE]
+    assert rig.said == ["Opening Claude"]
+    assert rig.assistant.state == "idle"
+    assert rig.flushes == 1 and rig.resets == 1
+
+
+def test_keeps_the_audio_from_before_the_wake():
+    rig = Rig(["Hey Sarah open Claude"]).feed(*[TALK] * 40, WAKE, *[QUIET] * 10)
+    assert len(rig.heard[0]) == (25 + 10) * FRAME  # two seconds before, then the rest
+
+
+def test_ignores_a_command_without_the_name():
+    rig = command(["open Claude"])
+    assert rig.launched == [] and rig.said == [] and rig.popups == []
+    assert rig.assistant.state == "idle"
+    assert rig.flushes == 0 and rig.resets == 1
+    assert any("ignored" in event for event in rig.events)
+
+
+def test_explain_shows_what_was_ignored_in_a_popup():
+    rig = command(["open Claude"], explain=True)
+    assert rig.popups == ["Ignored, no 'Sarah' heard: open Claude"]
+    assert not any("open Claude" in event for event in rig.events)
+
+
+def test_waits_through_a_pause_after_the_name():
+    rig = Rig(["Hey Sarah", "Hey Sarah open Claude"]).feed(WAKE, *[QUIET] * 10)
+    assert rig.assistant.state == "capturing"
+    rig.feed(*[QUIET] * 8, *[TALK] * 5, *[QUIET] * 10)
+    assert rig.launched == [CLAUDE]
+
+
+def test_gives_up_quietly_when_no_command_follows():
+    rig = Rig(["Hey Sarah"]).feed(WAKE, *[QUIET] * 70)
+    assert rig.assistant.state == "idle"
+    assert rig.launched == [] and rig.said == [] and rig.popups == []
+    assert len(rig.heard) == 1
+
+
+def test_unknown_app():
+    rig = command(["Hey Sarah open photoshop"])
+    assert rig.said == ["I couldn't find photoshop"] and rig.launched == []
+
+
+def test_app_that_will_not_start():
+    rig = command(["Hey Sarah open Claude"], launches=False)
+    assert rig.said == ["I couldn't open Claude"]
+
+
+def test_shows_what_was_heard_when_it_is_not_a_command():
+    rig = command(["Hey Sarah what time is it"])
+    assert rig.popups == ["Heard: Hey Sarah what time is it"] and rig.said == []
+
+
+def test_stops_listening_when_speech_never_ends():
+    rig = Rig(["Hey Sarah open Claude"]).feed(WAKE, *[TALK] * 100)
+    assert len(rig.heard) == 1 and rig.launched == [CLAUDE]
+
+
+def test_prints_nothing_that_was_heard(capsys, caplog):
+    rig = command(["Hey Sarah what is my secret"])
+    out = capsys.readouterr()
+    assert "secret" not in out.out + out.err + caplog.text + " ".join(rig.events)
+
+
+def test_task_off_says_so_and_opens_nothing():
+    rig = command(["Hey Sarah open Claude"], config=Config(tasks={"open_apps": False}))
+    assert rig.said == ["Opening apps is turned off"] and rig.launched == []
+
+
+def test_settings_opens_even_with_open_apps_off():
+    opened = []
+    rig = command(
+        ["Sarah, open SARAH Settings"],
+        config=Config(tasks={"open_apps": False}),
+        open_settings=lambda: opened.append(1) or True,
+    )
+    assert opened == [1] and rig.said == ["Opening SARAH Settings"] and rig.launched == []
+    assert rig.flushes == 1
+
+
+def test_says_when_settings_cannot_be_opened():
+    rig = command(["Sarah, open SARAH Settings"])
+    assert rig.said == ["I couldn't open SARAH Settings"]
+
+
+@pytest.mark.parametrize(
+    "heard,opened",
+    [
+        ("Hey Sarah open Claude", ["Opening Claude"]),
+        ("Sarah, open SARAH Settings", ["Opening SARAH Settings"]),
+        ("Hey Sarah open photoshop", []),
+    ],
+)
+def test_only_a_successful_opening_uses_the_opening_reply(heard, opened):
+    assert command([heard], open_settings=lambda: True).opened == opened

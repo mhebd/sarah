@@ -1,0 +1,134 @@
+# S.A.R.A.H: Smart Automated Resource & Assistant Hub
+
+SARAH is a voice assistant for a Linux PC. Say **"Hey Sarah, open Claude desktop"** and the app opens. It listens and works on your own computer, with no cloud service.
+
+## Status
+
+In development. Opening apps from typed text, command parsing, voice training, the spoken "open an app" command, a settings window and a tray icon are built. It starts at login once the service is installed.
+
+## What the MVP does
+
+- Learns your voice in a short live training session, with no saved recordings.
+- Wakes on "Hey Sarah" (and "Sarah", if it proves reliable).
+- Opens any app that appears in your app menu.
+- Replies by voice and popup, and starts at login.
+
+It does not close or switch apps, bring an open app to the front, chat, or search the web.
+
+## Tray icon
+
+While SARAH listens she shows an icon in the top bar, with "SARAH Settings…" and "Turn SARAH off". No icon means she is not listening. "Hide the microphone icon" in Settings (off by default) removes the desktop's own microphone icon for SARAH only, and only while her tray icon is showing.
+
+## Settings window
+
+Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown when an app opens, retrains your voice, turns tasks on or off and edits app nicknames. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
+
+## Voices
+
+Spoken replies use [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0-or-later) with seven voices from `rhasspy/piper-voices`: Joe, John, Norman, Bryce, Kristin and Linda are public domain or CC0. **Cori** is Cori Samuel's LibriVox recordings, from NVIDIA's Hi-Fi TTS dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+## Target system
+
+Linux with GNOME on Wayland (Ubuntu 24.04 family), Python 3.12, a microphone. No graphics card needed.
+
+## Install from source
+
+You need Linux with GNOME and Python 3.12 (an Ubuntu 24.04-based desktop), a microphone, about 1.3 GB of disk, and internet while installing.
+
+```bash
+sudo apt install git python3-venv python3-gi libportaudio2 espeak-ng speech-dispatcher libnotify-bin libgtk-3-bin gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
+```
+
+Run these where you want SARAH to live. She runs from that folder, so keep it where it is.
+
+```bash
+git clone https://github.com/mhebd/sarah.git
+cd sarah
+python3 -m venv --system-site-packages .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install --no-deps -r requirements-nodeps.txt
+.venv/bin/python -m sarah setup
+.venv/bin/python -m sarah train
+.venv/bin/python -m sarah install-service
+systemctl --user enable --now sarah
+```
+
+The tray icon needs AppIndicator support. Ubuntu-based desktops usually have it; plain GNOME needs an extension.
+
+## Install from the package
+
+Build it (no network needed, about a minute):
+
+```bash
+.venv/bin/python deb/build_deb.py
+```
+
+Install `dist/sarah_<version>_amd64.deb` with `sudo apt install ./dist/sarah_<version>_amd64.deb`. It puts SARAH and her Python libraries in `/opt/sarah`, the `sarah` command in `/usr/bin` and **SARAH Settings** in the app menu. Then each user runs, once:
+
+```bash
+sarah setup
+sarah train
+sarah install-service
+systemctl --user enable --now sarah
+```
+
+To remove SARAH, first run `systemctl --user disable --now sarah`, then `sudo apt remove sarah`. Your voice data and settings in `~/.config/sarah`, the models in `~/.local/share/sarah`, the service file and the menu entry written by `install-service` stay until you delete them.
+
+## Commands
+
+Run from the project folder with `.venv/bin/python`, or use `sarah` in place of `python -m sarah` after installing the package.
+
+| Command | What it does |
+|---|---|
+| `python -m sarah setup` | download the speech models and voices, once |
+| `python -m sarah train` | teach SARAH your voice |
+| `python -m sarah wake-test` | show when SARAH wakes, for tuning |
+| `python -m sarah install-service` | write the login service file and the menu entry |
+| `python -m sarah settings` | open the settings window |
+| `systemctl --user enable --now sarah` | start now and at every login |
+| `systemctl --user restart sarah` | load new training or settings |
+| `systemctl --user disable --now sarah` | stop, and stay off at login |
+| `journalctl --user -u sarah -f` | watch what the service does |
+| `python -m sarah` | start listening |
+| `python -m sarah run --explain` | the same, with a popup when speech is ignored |
+| `python -m sarah open "claude desktop"` | open an app from typed text, for testing |
+| `systemctl --user stop sarah` | stop until the next login |
+
+Say "Sarah, open SARAH Settings" to open the settings window.
+
+Only one copy listens at a time. Stop the service before using `sarah run --explain` or `wake-test`.
+
+## Documents
+
+| Document | Contents |
+|---|---|
+| [Licence](LICENSE) | GPL-3.0 |
+| [Product requirements](docs/PRD.md) | what is being built and why |
+| [Architecture](docs/ARCHITECTURE.md) | how it works |
+| [Security](SECURITY.md) | the always-on microphone and how it is contained |
+| [Testing](docs/TESTING.md) | how we know it works |
+| [Roadmap](docs/ROADMAP.md) | MVP milestones and later ideas |
+| [Decisions](docs/DECISIONS.md) | choices made and rejected |
+| [MVP design](docs/specs/2026-12-27-sarah-mvp-design.md) | the approved design |
+| [MVP build plan](docs/plans/2026-12-27-sarah-mvp-plan.md) | step-by-step tasks |
+| [Settings design](docs/specs/2026-12-27-sarah-settings-design.md) | the settings window and voices |
+| [Settings build plan](docs/plans/2026-12-27-sarah-settings-plan.md) | its tasks |
+| [Contributing](CONTRIBUTING.md) | how to work on the project |
+| [Agent rules](AGENTS.md) | instructions for AI coding agents |
+| [Changelog](CHANGELOG.md) | what changed |
+
+## Licence
+
+SARAH is free software under the [GNU General Public License v3.0 or later](LICENSE), with no warranty. Copyright (C) 2026 the SARAH authors.
+
+It builds on other people's work, each under its own licence:
+
+| Part | Used for | Licence |
+|---|---|---|
+| [Piper](https://github.com/OHF-Voice/piper1-gpl) | spoken replies | GPL-3.0-or-later |
+| [openWakeWord](https://github.com/dscripka/openWakeWord) | wake word | code Apache-2.0; pre-trained models CC BY-NC-SA 4.0 |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper | speech to text | MIT |
+| [Silero VAD](https://github.com/snakers4/silero-vad) | telling speech from silence | MIT |
+| Piper voices | the seven voices | see [Voices](#voices) |
+
+**Non-commercial limit:** `sarah setup` downloads openWakeWord's pre-trained model files, which its authors license for non-commercial use only. They are not stored in this repository. The `.deb` built here includes three of them, so do not sell or commercially distribute it.

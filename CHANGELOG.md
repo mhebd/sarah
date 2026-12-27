@@ -1,0 +1,22 @@
+# Changelog
+
+## Unreleased
+
+### Added
+- Project documents: requirements, architecture, security, testing, roadmap, decisions, approved MVP design and build plan.
+- Open an app from typed text: `python -m sarah open "claude desktop"`.
+- Model download: `python -m sarah setup`.
+- Command parsing, microphone capture, speech detection and voice-sample wake matching (not yet usable by voice).
+- Voice training (`python -m sarah train`) and a wake tester (`python -m sarah wake-test`).
+- Spoken commands: `python -m sarah` listens, checks that the words include "Sarah", opens the app and replies by voice and popup.
+- Starts at login as a user service; problems are shown in popups; only one copy listens.
+- Your own settings file, `~/.config/sarah/config.toml`, overrides the defaults.
+- A task can be switched off; "Sarah, open SARAH Settings" opens the settings window.
+- `install-service` also adds "SARAH Settings" to the app menu.
+- Voice training is saved only after it finishes; a stopped retrain keeps the old one.
+- Replies use one of seven natural voices (default: John).
+- A "SARAH Settings" window: listening, start at login, voice, sensitivity, retraining, tasks and nicknames.
+- A tray icon while SARAH listens, and a setting to hide the desktop's microphone icon.
+- The popup shown when an app opens can be switched off.
+- A `.deb` package, built with `deb/build_deb.py`.
+- Licensed under GPL-3.0-or-later; install steps in the README.

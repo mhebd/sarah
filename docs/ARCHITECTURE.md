@@ -1,0 +1,104 @@
+# Architecture
+
+Planned design for the MVP. Exact class and function signatures are in the [build plan](plans/2026-12-27-sarah-mvp-plan.md).
+
+## Pipeline
+
+```
+mic 16 kHz -> wake match -> record until silence -> speech to text
+                                                        |
+   popup + voice <- launch <- match app <- parse command
+```
+
+Only the wake match runs all the time. Speech to text runs after a wake.
+
+A wake is only a first guess. SARAH acts only if the transcribed words include "Sarah" and a command, so the wake match can be forgiving. Speech to text is given one example sentence as a hint; a list of installed app names was tried and made recognition worse.
+
+## States
+
+| State | Does | Leaves when |
+|---|---|---|
+| idle | compares incoming audio with the voiceprint | a wake phrase matches |
+| capturing | records the command, including audio already buffered | silence, a time limit, or about 5 s with no command |
+| acting | transcribes, parses, launches, replies | the reply ends; audio heard meanwhile is discarded |
+
+## Modules
+
+| Module | Job | Depends on |
+|---|---|---|
+| `sarah/__main__.py` | command line | all below |
+| `sarah/assistant.py` | main loop and states | wake, speech to text, parsing, apps, feedback |
+| `sarah/service.py` | installs the systemd unit | standard library |
+| `sarah/config.py` | read `config.toml` | standard library |
+| `sarah/audio.py` | microphone frames and a short rolling buffer | sounddevice |
+| `sarah/wake.py` | wake detector behind one interface | openWakeWord speech embeddings |
+| `sarah/enroll.py` | live training, writes the voiceprint | audio, wake |
+| `sarah/stt.py` | command audio to text | faster-whisper |
+| `sarah/intent.py` | text to "open <name>" | none |
+| `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
+| `sarah/feedback.py` | popup and speech | `notify-send`, `spd-say` |
+
+## Voice training
+
+`python -m sarah train`:
+
+1. Prompts for "Hey Sarah" about 8 times, then "Sarah" about 8 times.
+2. Listens to about 30 s of ordinary talk or TV, to set the threshold above it.
+3. Runs a live check of both phrases.
+
+Each sample is turned into numbers by a ready-made speech model; the audio is then dropped. Live audio is compared with those numbers. The result is saved to `~/.config/sarah/voiceprint.npz`.
+
+This is the least proven part. It is built and measured early. If it misses the targets, the fallback is a detector that transcribes speech and looks for "Sarah" at the start, behind the same interface.
+
+## Opening apps
+
+Apps come from `Gio.AppInfo.get_all()`, skipping hidden entries. The spoken name is checked against aliases and app names as said, then again without "app" or "desktop", then fuzzy-matched. A weak match, or one that fits several apps, launches nothing. Launching uses `gtk-launch <desktop id>` with an argument list.
+
+On GNOME Wayland, asking for an app that is already open may only show an "is ready" notice or open a second window. The MVP does not try to change that.
+
+## Failure handling
+
+| Situation | Behaviour |
+|---|---|
+| No voiceprint | popup asking to run training |
+| Wake phrase, then nothing | back to idle after about 5 s |
+| "Sarah" not in the words | nothing happens (`--explain` shows a popup) |
+| Not an "open" command | popup showing what was heard, no voice |
+| App not found | SARAH says so, launches nothing |
+| Damaged user settings (`~/.config/sarah/config.toml`, which overrides `config.toml` key by key) | popup naming the file; no restart |
+| Microphone or model failure | popup with the reason; the service restarts, and gives up after 5 failures in 5 minutes |
+| Damaged config or voiceprint | popup saying what to do; no restart |
+| A second SARAH is started | it says one is already running and stops |
+
+## Running
+
+A systemd user service, `sarah.service`, started with the graphical session. `KillMode=process` keeps apps SARAH opened running when it restarts.
+
+## Technology
+
+Python 3.12 in a virtualenv with `--system-site-packages`; openWakeWord (installed with `--no-deps` on 3.12) with ONNX Runtime; faster-whisper `base.en` int8 on the CPU; systemd. Mic capture may need the `libportaudio2` system package.
+
+Reasons for each choice are in [DECISIONS.md](DECISIONS.md).
+
+## Settings window and voices
+
+The window is a separate program; SARAH does not need it to run. It writes `~/.config/sarah/config.toml`, which overrides `config.toml`, and restarts `sarah.service` so the change is read.
+
+| Module | Job |
+|---|---|
+| `settings_window.py` | draws the window and forwards; no rules of its own |
+| `settings_model.py` | what the window shows and saves; the restart delay |
+| `service.py` | the login service, menu entry, listening lock and ready marker |
+| `trainer.py` | retraining that keeps the old voice until the new one is accepted |
+| `voices.py`, `speech.py` | the seven Piper voices: download once, speak from memory |
+| `tasks.py` | what can be switched on and off |
+
+Each deliberate start or restart first clears systemd's start limit, which would otherwise refuse a sixth start within five minutes.
+
+## Tray icon
+
+`tray.py` starts `python -m sarah tray` (`tray_icon.py`, GTK 3, as GTK 3 and the window's GTK 4 cannot share a process). The child reports on stdout whether the icon is showing and when "Turn SARAH off" is chosen, and ends when its stdin closes. `listener.py` holds the microphone, opening it again when the label that hides the desktop's icon should change. "Turn SARAH off" ends SARAH with exit code 0, so the service does not restart her.
+
+## Package
+
+`deb/build_deb.py` packs `sarah/`, `config.toml` and the needed libraries from the virtualenv into `/opt/sarah`, with its own small virtualenv that uses the system's Python 3.12. It reads the library list from the requirements files and stops if one comes from the system without a known apt package. openWakeWord's three support files go in too, as their folder is read-only once installed. Speech models, voices and voice data are never packaged, and the package has no install scripts.

@@ -1,0 +1,11 @@
+numpy==2.5.5
+onnxruntime==1.32.0
+scipy==1.18.1
+scikit-learn==1.10.0
+requests==2.34.2
+tqdm==4.70.2
+faster-whisper==1.2.1
+sounddevice==0.5.6
+piper-tts==1.9.2
+pathvalidate==3.3.1
+pytest==9.2.0

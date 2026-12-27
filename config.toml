@@ -1,0 +1,15 @@
+# SARAH settings.
+voice = true                 # speak replies as well as showing popups
+hide_mic_icon = false        # hide the desktop's microphone icon while SARAH listens
+popup_on_open = true         # show a popup when an app is opening
+allow_plain_sarah = true     # also wake on "Sarah" without "Hey"
+threshold_offset = -0.02     # lower = wakes more easily; the heard words are checked too
+command_timeout_s = 5.0      # how long to wait for a command after waking
+silence_s = 0.8              # quiet time that ends a command
+max_command_s = 8.0
+match_cutoff = 0.75          # how close a spoken app name must be
+
+[aliases]
+# spoken name = desktop file name, for example:
+# "vs code" = "code.desktop"
+# "browser" = "google-chrome.desktop"

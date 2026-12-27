@@ -1,0 +1,305 @@
+"""The window with fakes behind it. It is built but never shown."""
+
+import gi
+import numpy as np
+import pytest
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gtk
+
+from sarah.apps import App
+from sarah.config import load_config
+from sarah.enroll import TrainingResult
+from sarah.service import ServiceError, Status
+from sarah.settings_model import SettingsModel
+from sarah.settings_window import build_window
+from sarah.voices import VOICES
+from sarah.wake import Voiceprint
+
+if not Gtk.init_check():
+    pytest.skip("no display", allow_module_level=True)
+Adw.init()
+
+
+class Service:
+    ServiceError = ServiceError
+
+    def __init__(self, running=True, at_login=True):
+        self.running, self.at_login, self.calls, self.broken = running, at_login, [], False
+
+    def status(self):
+        return Status(True, self.running, self.at_login, False, self.running)
+
+    def restart(self):
+        self.calls.append("restart")
+
+    def set_listening(self, on):
+        self.calls.append(("listening", on))
+        if self.broken:
+            raise ServiceError("Unit is masked & <broken>")
+        self.running = on
+
+    def set_at_login(self, on):
+        self.calls.append(("login", on))
+        self.at_login = on
+
+
+class Retraining:
+    def __init__(self, outcome="saved", result=None):
+        self.outcome, self.result, self.log, self.error, self.has_old = outcome, result, [], "", True
+
+    def run(self, say):
+        say("Say 'Hey Sarah'  (1/8)")
+        self.log.append("run")
+        return self.outcome
+
+    def cancel(self):
+        self.log.append("cancel")
+
+    def finish(self, keep):
+        self.log.append(("finish", keep))
+
+
+class Speaker:
+    spoken: list = []
+    available = True
+
+    def __init__(self, key):
+        self.key = key
+
+    def load(self):
+        return self.available
+
+    def say(self, text):
+        self.spoken.append((self.key, text))
+        return True
+
+
+class Rig:
+    def __init__(self, tmp_path, user=None, service=None, retraining=None, voice=True, background=None):
+        defaults = tmp_path / "defaults.toml"
+        defaults.write_text('allow_plain_sarah = true\nthreshold_offset = -0.02\n[aliases]\n"vs code" = "code.desktop"\n')
+        user_path = tmp_path / "user.toml"
+        if user is not None:
+            user_path.write_text(user)
+        if voice:
+            Voiceprint({"sarah": [np.ones((2, 96))]}, {"sarah": 0.5}).save(tmp_path / "v.npz")
+        self.model = SettingsModel(defaults, user_path, tmp_path / "v.npz", apps=lambda: [App("code.desktop", "Code & <Co>")])
+        self.service = service or Service()
+        self.retraining = retraining or Retraining()
+        self.timers = []
+        Speaker.spoken, Speaker.available = [], True
+        self.window = build_window(
+            None, self.model, self.service, self.retraining, Speaker,
+            background=background or self.now,
+            schedule=lambda delay, function: self.timers.append(function) or len(self.timers) - 1,
+            unschedule=lambda handle: self.timers.__setitem__(handle, None),
+        )
+
+    @staticmethod
+    def now(work, done):
+        try:
+            value, error = work(), None
+        except Exception as raised:
+            value, error = None, raised
+        done(value, error)
+
+    def wait(self):
+        """Let the debounce time pass."""
+        timers, self.timers[:] = list(self.timers), [None] * len(self.timers)
+        for function in timers:
+            if function:
+                function()
+
+    def saved(self):
+        return load_config(self.model.defaults_path, self.model.user_path)
+
+
+def test_controls_show_the_saved_settings(tmp_path):
+    rig = Rig(
+        tmp_path,
+        'voice = false\nvoice_name = "cori"\nallow_plain_sarah = false\nthreshold_offset = -0.05\n'
+        "[tasks]\nopen_apps = false\n",
+        Service(running=False, at_login=True),
+    )
+    window = rig.window
+    assert (window.listening.get_active(), window.at_login.get_active()) == (False, True)
+    assert window.speak.get_active() is False and window.plain.get_active() is False
+    assert VOICES[window.voice.get_selected()].key == "cori"
+    assert window.sensitivity.get_value() == 1.0
+    assert window.tasks["open_apps"].get_active() is False
+    assert [row.get_title() for row in window.nickname_rows] == ["vs code"]
+    assert window.nickname_rows[0].get_subtitle() == "Code & <Co>"
+    rig.wait()
+    assert rig.service.calls == []  # showing them changes nothing
+    assert not rig.model.user_path.read_text().startswith("# Written")
+
+
+def test_a_change_is_saved_and_restarts_a_running_service_once(tmp_path):
+    rig = Rig(tmp_path)
+    for position in (0.1, 0.4, 0.9, 1.0):
+        rig.window.sensitivity.set_value(position)
+    rig.window.voice.set_selected([v.key for v in VOICES].index("joe"))
+    rig.window.speak.set_active(False)
+    rig.window.plain.set_active(False)
+    rig.window.tasks["open_apps"].set_active(False)
+    config = rig.saved()
+    assert (config.voice_name, config.voice, config.allow_plain_sarah, config.threshold_offset) == ("joe", False, False, -0.05)
+    assert config.tasks == {"open_apps": False}
+    assert rig.service.calls == []
+    rig.wait()
+    assert rig.service.calls == ["restart"]
+
+
+def test_a_stopped_service_is_not_started_by_a_change(tmp_path):
+    rig = Rig(tmp_path, service=Service(running=False))
+    rig.window.speak.set_active(False)
+    rig.wait()
+    assert rig.service.calls == []
+
+
+def test_closing_applies_a_waiting_change(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.speak.set_active(False)
+    rig.window.close_window()
+    assert rig.service.calls == ["restart"]
+
+
+def test_switches_drive_the_service(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.listening.set_active(False)
+    rig.window.at_login.set_active(False)
+    assert rig.service.calls == [("listening", False), ("login", False)]
+    assert rig.window.general.get_description() == "SARAH is off"
+
+
+def test_failed_switch_returns_to_the_real_state_and_shows_why(tmp_path):
+    service = Service()
+    service.broken = True
+    rig = Rig(tmp_path, service=service)
+    rig.window.listening.set_active(False)
+    assert rig.window.listening.get_active() is True
+    assert "masked" in rig.window.last_message
+    assert service.calls == [("listening", False)]  # putting it back did not call again
+
+
+def test_window_says_why_sarah_cannot_start(tmp_path):
+    rig = Rig(tmp_path, voice=False)
+    assert rig.window.banner.get_revealed()
+    assert "voice training" in rig.window.banner.get_title()
+
+
+def test_damaged_file_disables_controls_and_offers_reset(tmp_path):
+    rig = Rig(tmp_path, "voice = = 1\n")
+    window = rig.window
+    assert "user.toml" in window.banner.get_title()
+    assert window.banner.get_button_label() == "Reset to defaults"
+    assert not window.voice.is_sensitive() and not window.tasks["open_apps"].is_sensitive()
+    assert window.listening.is_sensitive()
+    window.reset()
+    assert window.voice.is_sensitive() and not window.banner.get_revealed()
+
+
+def test_test_button_speaks_with_the_chosen_voice(tmp_path):
+    rig = Rig(tmp_path, 'voice_name = "linda"\n')
+    rig.window.test_voice()
+    assert Speaker.spoken == [("linda", "Hello, this is how I will sound.")]
+    Speaker.available = False
+    rig.window.test_voice()
+    assert "python -m sarah setup" in rig.window.last_message and len(Speaker.spoken) == 1
+
+
+def test_adding_and_removing_nicknames(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.add_nickname("editor", "code.desktop")
+    assert [row.get_title() for row in rig.window.nickname_rows] == ["editor", "vs code"]
+    rig.window.remove_nickname("vs code")
+    assert rig.saved().aliases == {"editor": "code.desktop"}
+    rig.window.add_nickname("  ", "code.desktop")
+    assert "Type what you say" in rig.window.last_message
+
+
+def test_good_retraining_is_reported(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.start_retraining()
+    assert rig.retraining.log == ["run"]
+    assert rig.window.training_lines == ["Say 'Hey Sarah'  (1/8)"]
+    assert "saved" in rig.window.last_message
+
+
+@pytest.mark.parametrize("has_old,choices", [(True, ["new", "old", "again"]), (False, ["new", "again"])])
+def test_poor_retraining_offers_a_choice(tmp_path, has_old, choices):
+    retraining = Retraining("poor", TrainingResult(None, clear=False, missed=2))
+    retraining.has_old = has_old
+    rig = Rig(tmp_path, retraining=retraining)
+    rig.window.start_retraining()
+    dialog = rig.window.choice_dialog
+    assert [key for key in ("new", "old", "again") if dialog.has_response(key)] == choices
+    assert "2 of 6" in dialog.get_body() and "background" in dialog.get_body()
+
+
+@pytest.mark.parametrize("response,log", [
+    ("new", [("finish", True)]), ("old", [("finish", False)]), ("discard", [("finish", False)]), ("again", ["run"]),
+])
+def test_the_choice_is_carried_out(tmp_path, response, log):
+    rig = Rig(tmp_path, retraining=Retraining("poor", TrainingResult(None, True, 1)))
+    rig.window.start_retraining()
+    rig.retraining.log.clear()
+    rig.window.choose(response)
+    assert rig.retraining.log == log
+
+
+def test_closing_during_retraining_cancels_it(tmp_path):
+    held = []
+    rig = Rig(tmp_path, background=lambda work, done: held.append((work, done)))
+    held.clear()  # the first status look
+    rig.window.start_retraining()
+    assert not rig.window.speak.is_sensitive() and not rig.window.listening.is_sensitive()
+    rig.window.close_window()
+    assert rig.retraining.log == ["cancel"]
+    for work, done in held:
+        rig.now(work, done)
+    assert rig.retraining.log == ["cancel", "run", ("finish", False)]
+
+
+def test_no_restart_while_retraining(tmp_path):
+    held = []
+    rig = Rig(tmp_path, background=lambda work, done: held.append((work, done)))
+    for work, done in held:
+        rig.now(work, done)
+    held.clear()
+    rig.window.speak.set_active(False)
+    rig.window.start_retraining()
+    rig.wait()
+    for work, done in list(held):
+        rig.now(work, done)
+    assert "restart" not in rig.service.calls
+
+
+def test_scrolling_over_the_slider_does_not_change_sensitivity(tmp_path):
+    controllers = Rig(tmp_path).window.sensitivity.observe_controllers()
+    scrolls = [
+        c for c in (controllers.get_item(i) for i in range(controllers.get_n_items()))
+        if isinstance(c, Gtk.EventControllerScroll)
+    ]
+    assert scrolls  # the slider has one, and it must not act
+    assert all(c.get_propagation_phase() == Gtk.PropagationPhase.NONE for c in scrolls)
+
+
+def test_hiding_the_mic_icon_is_off_until_switched_on(tmp_path):
+    rig = Rig(tmp_path)
+    assert rig.window.hide_mic.get_active() is False
+    rig.window.hide_mic.set_active(True)
+    assert rig.saved().hide_mic_icon is True
+    rig.wait()
+    assert rig.service.calls == ["restart"]
+
+
+def test_opening_popup_switch(tmp_path):
+    rig = Rig(tmp_path)
+    assert rig.window.popup_on_open.get_active() is True
+    rig.window.popup_on_open.set_active(False)
+    assert rig.saved().popup_on_open is False
+    rig.wait()
+    assert rig.service.calls == ["restart"]

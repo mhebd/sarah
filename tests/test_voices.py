@@ -1,0 +1,80 @@
+import hashlib
+
+import pytest
+
+from sarah.voices import (
+    DEFAULT_VOICE,
+    VOICES,
+    Voice,
+    VoiceDownloadError,
+    VoiceFile,
+    download_voices,
+    get_voice,
+    is_installed,
+)
+
+MODEL, SETTINGS = b"model bytes", b'{"audio": 1}'
+TINY = Voice(
+    "tiny",
+    "Tiny (male, US)",
+    VoiceFile("en/t.onnx", len(MODEL), hashlib.sha256(MODEL).hexdigest()),
+    VoiceFile("en/t.onnx.json", len(SETTINGS), "git:" + hashlib.sha1(b"blob %d\0" % len(SETTINGS) + SETTINGS).hexdigest()),
+)
+
+
+def fetcher(contents=None):
+    calls = []
+
+    def fetch(url, destination):
+        calls.append(url)
+        destination.write_bytes((contents or {}).get(url.rsplit("/", 1)[1], MODEL if url.endswith("onnx") else SETTINGS))
+
+    return calls, fetch
+
+
+def test_catalogue_has_four_male_and_three_female_voices():
+    labels = [voice.label for voice in VOICES]
+    assert sum("(male" in label for label in labels) == 4
+    assert sum("(female" in label for label in labels) == 3
+    assert len({voice.key for voice in VOICES}) == 7
+    assert get_voice(DEFAULT_VOICE).key == "john" == get_voice("nobody").key
+    for voice in VOICES:
+        assert len(voice.model.digest) == 64 and voice.config.digest.startswith("git:")
+        assert voice.config.path == voice.model.path + ".json"
+
+
+def test_download_verifies_and_skips_what_is_already_there(tmp_path):
+    calls, fetch = fetcher()
+    download_voices(tmp_path, fetch, say=lambda m: None, voices=(TINY,))
+    assert is_installed(TINY, tmp_path)
+    assert all(url.startswith("https://huggingface.co/rhasspy/piper-voices/resolve/6992629d") for url in calls)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["t.onnx", "t.onnx.json"]
+    download_voices(tmp_path, fetch, say=lambda m: None, voices=(TINY,))
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("name", ["t.onnx", "t.onnx.json"])
+def test_wrong_checksum_is_rejected_and_leaves_no_file(tmp_path, name):
+    wrong = {name: b"x" * len(MODEL if name == "t.onnx" else SETTINGS)}  # right size
+    with pytest.raises(VoiceDownloadError, match=name):
+        download_voices(tmp_path, fetcher(wrong)[1], say=lambda m: None, voices=(TINY,))
+    assert not (tmp_path / name).exists() and not list(tmp_path.glob("*.part"))
+
+
+def test_network_failure_is_a_download_error(tmp_path):
+    def fetch(url, destination):
+        destination.write_bytes(b"half")
+        raise OSError("no network")
+
+    with pytest.raises(VoiceDownloadError, match="no network"):
+        download_voices(tmp_path, fetch, say=lambda m: None, voices=(TINY,))
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_half_downloaded_file_is_fetched_again(tmp_path):
+    (tmp_path / "t.onnx").write_bytes(MODEL[:3])
+    (tmp_path / "t.onnx.json").write_bytes(SETTINGS)
+    assert not is_installed(TINY, tmp_path)
+    calls, fetch = fetcher()
+    download_voices(tmp_path, fetch, say=lambda m: None, voices=(TINY,))
+    assert len(calls) == 1 and is_installed(TINY, tmp_path)

@@ -1,0 +1,29 @@
+# Decisions
+
+All dated 2026-12-27.
+
+| # | Chosen | Rejected | Why | Who |
+|---|---|---|---|---|
+| 1 | Live voice training on the PC | Transcribing all speech (kept as fallback); Colab model training; cloud speech | Instant, local, like a phone assistant | Owner |
+| 2 | Voice reply and popup | Popup only; a window | Hands-free feedback, little to build | Owner |
+| 3 | No saved recordings | Keeping clips for testing | Not needed | Owner |
+| 4 | Do not bring open apps to the front in the MVP | A GNOME Shell add-on | Extra part to build and maintain | Owner |
+| 5 | Professional document set; root documents at the root, the rest in `docs/` | Everything in one folder | Standard layout | Owner |
+| 6 | Offline, Python, faster-whisper | Cloud services | Audio stays on the PC; runs on a CPU | Assistant, in approved design |
+| 7 | Only desktop-menu apps can be launched | Running commands by voice | Safety | Assistant, in approved design |
+| 8 | No licence file yet | Picking one now | Owner's choice if ever shared | Assistant, in approved design |
+| 9 | Act only if the transcribed words include "Sarah"; wake match set more forgiving (`threshold_offset = -0.02`) | Voice match alone; transcribing all speech | Voice match alone can be weak for plain "Sarah" | Owner |
+| 10 | One example sentence as the speech-to-text hint | A list of installed app names | On 42 computer-voice commands: 40 right against 27 | Assistant, measured |
+| 11 | Plain "Sarah" on in `config.toml` | Off until it passes on voice match alone | Accidental wakes now do nothing | Assistant |
+| 12 | Only one SARAH listens at a time | Allowing copies | Two copies answer every command twice | Assistant |
+| 13 | The service gives up after 5 failures in 5 minutes | Restarting for ever | A missing microphone would pop up every 5 seconds | Assistant |
+| 14 | No `HF_HUB_OFFLINE` in the service (planned) | Setting it | Apps SARAH opens would inherit it; the model is already loaded offline only | Assistant |
+| 15 | Seven Piper voices, only freely reusable ones | Ryan, Alan and others that are non-commercial or unclear; the built-in `espeak-ng`; cloud voices | Natural, offline, and free to reuse | Owner chose natural; assistant chose the seven |
+| 16 | Settings window in GTK 4 and libadwaita | A local web page; Qt | Looks like system Settings, nothing to install, no local server able to change the microphone | Assistant |
+| 17 | A change is applied by restarting the service | A live link between window and service | Much less code for a few seconds saved | Assistant |
+| 18 | A weak retraining is held until the owner chooses | Saving it and warning | A working training is never replaced by a worse one unasked | Assistant |
+| 19 | Hide the desktop's microphone icon by labelling SARAH's stream as the system volume tool; off by default | A shell extension that removes the icon | Affects SARAH only; other apps stay marked | Owner asked; assistant chose the method |
+| 20 | Tray icon only while listening, in its own process | An icon that stays with an off state | No icon then means not listening | Owner |
+| 21 | A switch for the popup shown when an app opens; on by default | Switching off all popups | A failure must still be visible | Owner asked; assistant chose the scope |
+| 22 | The .deb carries the Python libraries; each user downloads models and voices with `sarah setup` | Bundling the models; installing libraries while the package installs | No network or root code at install; smaller file | Assistant; owner asked for the package |
+| 23 | Licence: GPL-3.0-or-later | MIT | Piper, which SARAH includes, is GPL-3.0 | Owner; assistant chose "or later" |
