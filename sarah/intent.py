@@ -6,13 +6,32 @@ from typing import Literal
 
 WAKE_NAMES = {"sarah", "sara", "serah"}
 VERBS = {"open", "launch", "start"}
+MOVE_VERBS = {"move", "send", "put"}
 OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
 
 
 @dataclass(frozen=True)
 class Parsed:
-    kind: Literal["open", "only_wake", "other"]
+    kind: Literal["open", "move", "only_wake", "other"]
     name: str = ""
+    workspace: int | None = None  # counted from 1
+    display: Literal["primary", "secondary"] | None = None
+
+
+_CARDINALS = "one two three four five six seven eight nine ten".split()
+_ORDINALS = "first second third fourth fifth sixth seventh eighth ninth tenth".split()
+_NUMBERS = {word: i for words in (_CARDINALS, _ORDINALS) for i, word in enumerate(words, 1)}
+_NUMBERS |= {str(i): i for i in range(1, 11)}
+_NUMBERS |= {f"{i}{end}": i for i, end in enumerate("st nd rd th th th th th th th".split(), 1)}
+_ORDINAL = "|".join(_ORDINALS + [w for w in _NUMBERS if w[:1].isdigit() and not w.isdigit()])
+_NUMBER = "|".join([*_NUMBERS, "to", "too"])  # "workspace two" is often heard as these
+# one "on the second workspace" or "secondary display" at the end of what was said
+_PLACE = re.compile(
+    r"(?:^| )(?:and )?(?:(?P<prep>on|to|onto|in|into|at|of) )?(?:the )?(?:"
+    rf"(?P<nth>{_ORDINAL}) (?:workspace|work space)"
+    rf"|(?:workspace|work space) (?:number )?(?P<number>{_NUMBER})"
+    r"|(?P<which>primary|main|first|secondary|second|external|other) (?:display|screen|monitor))$"
+)
 
 
 def _words(text: str) -> list[str]:
@@ -38,13 +57,28 @@ def clean_name(name: str) -> str:
     return " ".join(re.sub(r"\b(please|the|for me)\b", " ", name).split())
 
 
+def _split_place(said: str) -> tuple[str, int | None, str | None]:
+    """The app name, then the workspace and display asked for at the end."""
+    said = re.sub(r"( please| for me)+$", "", said)
+    rest, workspace, display, led = said, None, None, False
+    while match := _PLACE.search(rest):
+        if which := match["which"]:
+            display = "primary" if which in ("primary", "main", "first") else "secondary"
+        else:
+            word = match["nth"] or match["number"]
+            workspace = _NUMBERS.get(word, 2)  # "to" and "too" stand for two
+        rest, led = rest[: match.start()], match["prep"] is not None
+    # without "on" or "to" it is part of a name, such as "google workspace one"
+    return (rest, workspace, display) if led else (said, None, None)
+
+
 def parse(text: str) -> Parsed:
     words = _words(text)
     heard_name = [i for i, word in enumerate(words) if word in WAKE_NAMES]
     if heard_name:
         # the last name that a command follows: "Sarah open Sarah Settings" has two
         start = next(
-            (i for i in reversed(heard_name) if _request(words[i + 1 :]).partition(" ")[0] in VERBS),
+            (i for i in reversed(heard_name) if _request(words[i + 1 :]).partition(" ")[0] in VERBS | MOVE_VERBS),
             heard_name[-1],
         )
         words = words[start + 1 :]
@@ -52,7 +86,10 @@ def parse(text: str) -> Parsed:
     if rest in ("", "hey"):
         return Parsed("only_wake")
     verb, _, name = rest.partition(" ")
+    name, workspace, display = _split_place(name)
     name = clean_name(name)
     if verb in VERBS and name:
-        return Parsed("open", name)
+        return Parsed("open", name, workspace, display)
+    if verb in MOVE_VERBS and name and (workspace or display):
+        return Parsed("move", name, workspace, display)
     return Parsed("other")

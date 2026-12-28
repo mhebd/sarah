@@ -56,3 +56,40 @@ def test_recognises_a_request_for_its_own_settings(name):
 @pytest.mark.parametrize("name", ["settings", "sarah", "sarah connor", "my sarah settings"])
 def test_other_names_are_not_its_settings(name):
     assert not is_settings_request(name)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Hey Sarah, open terminal on second workspace.", Parsed("open", "terminal", 2)),
+        ("Hey Sarah, open terminal in the 3rd work space", Parsed("open", "terminal", 3)),
+        ("Sarah open Chrome on secondary display", Parsed("open", "chrome", display="secondary")),
+        ("Sarah open Chrome on the second screen please", Parsed("open", "chrome", display="secondary")),
+        ("Sarah open files on the main monitor", Parsed("open", "files", display="primary")),
+        ("Sarah open terminal on workspace three, primary display", Parsed("open", "terminal", 3, "primary")),
+        ("Sarah open terminal on the second workspace of the secondary display", Parsed("open", "terminal", 2, "secondary")),
+        ("Sarah move Chrome to second workspace", Parsed("move", "chrome", 2)),
+        ("Sarah send the terminal to workspace to", Parsed("move", "terminal", 2)),
+        ("Sarah put Claude desktop onto the external display", Parsed("move", "claude desktop", display="secondary")),
+        ("Sarah move this window to primary display", Parsed("move", "this window", display="primary")),
+        ("Sarah, move it to workspace 1 and second display", Parsed("move", "it", 1, "secondary")),
+    ],
+)
+def test_parse_where_to_put_it(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Sarah open google workspace one", Parsed("open", "google workspace one")),
+        ("Sarah open workspace one", Parsed("open", "workspace one")),
+        ("Sarah open second screen", Parsed("open", "second screen")),
+        ("Sarah open on screen keyboard", Parsed("open", "on screen keyboard")),
+        ("Sarah open terminal in second window", Parsed("open", "terminal in second window")),
+        ("Sarah move Chrome", Parsed("other")),
+        ("Sarah move to second workspace", Parsed("other")),
+    ],
+)
+def test_parse_keeps_names_that_only_look_like_places(text, expected):
+    assert parse(text) == expected
