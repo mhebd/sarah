@@ -9,6 +9,7 @@ def own_settings_are_never_read(monkeypatch, tmp_path):
 
 
 @pytest.fixture(autouse=True)
-def no_real_shell_settings(monkeypatch):
-    """No test may change which GNOME extensions are switched on."""
+def no_real_shell_settings(monkeypatch, tmp_path):
+    """No test may change which GNOME extensions are switched on, or depend on an installed SARAH."""
+    monkeypatch.setattr("sarah.extension.SYSTEM_DIR", tmp_path / "system-extensions")
     monkeypatch.setattr("sarah.extension._shell_settings", lambda: None)

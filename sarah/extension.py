@@ -18,10 +18,11 @@ def _shell_settings():
     return Gio.Settings.new("org.gnome.shell")
 
 
-def install(project: Path, system: Path = SYSTEM_DIR, settings=...) -> str:
+def install(project: Path, system: Path | None = None, settings=...) -> str:
     """Make GNOME load the extension at the next login. Returns what to tell the user."""
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     own = data / "gnome-shell/extensions" / UUID
+    system = system or SYSTEM_DIR
     if (system / UUID).exists():
         shutil.rmtree(own, ignore_errors=True)  # GNOME would load it instead of the packaged one
     else:
