@@ -20,3 +20,4 @@
 - The popup shown when an app opens can be switched off.
 - A `.deb` package, built with `deb/build_deb.py`.
 - Licensed under GPL-3.0-or-later; install steps in the README.
+- 0.2.0: open apps on a chosen workspace or display, and move open windows (needs SARAH's GNOME extension).

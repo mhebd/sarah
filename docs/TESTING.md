@@ -64,3 +64,13 @@ None published. Record your own checks here:
 2. Switch on "Hide the microphone icon": the desktop's microphone icon goes, SARAH's stays, and she still hears you.
 3. Open a voice recorder: the desktop's microphone icon appears for it.
 4. "Turn SARAH off" in her menu: her icon goes and she no longer listens.
+
+## Workspaces and displays (by hand)
+
+After logging out and in, with a second screen plugged in:
+
+1. "Open terminal on second workspace": you are taken to it.
+2. "Move terminal to secondary display", then "move this window to primary display".
+3. "Open Chrome on workspace three, secondary display".
+4. Unplug the screen and ask for the secondary display: SARAH says there is none.
+5. Switch off "Move windows" in SARAH Settings: she says it is off.

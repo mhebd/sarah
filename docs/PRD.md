@@ -42,7 +42,7 @@ These targets were proposed in the approved design.
 
 ## Out of scope
 
-Closing, switching or typing into apps; bringing an open app to the front; web search; chat or a language model; a window interface; other languages; apps with no menu entry.
+Closing or typing into apps (moving windows was added later, see the [design](specs/2026-12-28-sarah-windows-design.md)); web search; chat or a language model; a window interface; other languages; apps with no menu entry.
 
 ## Risks
 

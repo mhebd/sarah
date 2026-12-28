@@ -102,3 +102,7 @@ Each deliberate start or restart first clears systemd's start limit, which would
 ## Package
 
 `deb/build_deb.py` packs `sarah/`, `config.toml` and the needed libraries from the virtualenv into `/opt/sarah`, with its own small virtualenv that uses the system's Python 3.12. It reads the library list from the requirements files and stops if one comes from the system without a known apt package. openWakeWord's three support files go in too, as their folder is read-only once installed. Speech models, voices and voice data are never packaged, and the package has no install scripts.
+
+## Workspaces and displays
+
+Wayland lets no ordinary program move another's windows, so `extension/` is a small GNOME Shell extension that lists and moves them over D-Bus. All choices are made in `windows.py`: which window, waiting up to 15 s for the new window of an app just opened (3 s before reusing an open one), and what to tell the user. `extension.py` copies and switches on the extension; the `.deb` installs it system-wide. To try the extension without touching your session, run `gnome-shell --headless --virtual-monitor 1280x720 --virtual-monitor 1024x768` inside `dbus-run-session` with throwaway `HOME` and `XDG_*` folders.

@@ -13,7 +13,20 @@ In development. Opening apps from typed text, command parsing, voice training, t
 - Opens any app that appears in your app menu.
 - Replies by voice and popup, and starts at login.
 
-It does not close or switch apps, bring an open app to the front, chat, or search the web.
+It does not close apps, chat, or search the web.
+
+## Workspaces and displays
+
+| Say | What happens |
+|---|---|
+| "Hey Sarah, open terminal on second workspace" | opens it there and takes you to it |
+| "Hey Sarah, open Chrome on secondary display" | the same, on the other screen |
+| "Hey Sarah, move Chrome to third workspace" | moves the window you used last; you stay where you are |
+| "Hey Sarah, move this window to primary display" | moves the window you are using |
+
+A workspace beyond the last one means the last one, and GNOME removes workspaces left empty. SARAH does not change your display settings.
+
+This needs SARAH's GNOME extension, checked on GNOME Shell 46. `sarah install-service` switches it on; **log out and in once** afterwards. "Move windows" in SARAH Settings turns the feature off.
 
 ## Tray icon
 
@@ -53,7 +66,7 @@ python3 -m venv --system-site-packages .venv
 systemctl --user enable --now sarah
 ```
 
-The tray icon needs AppIndicator support. Ubuntu-based desktops usually have it; plain GNOME needs an extension.
+Then log out and in once, so that GNOME loads the window extension. The tray icon needs AppIndicator support. Ubuntu-based desktops usually have it; plain GNOME needs an extension.
 
 ## Install from the package
 
@@ -111,6 +124,7 @@ Only one copy listens at a time. Stop the service before using `sarah run --expl
 | [Decisions](docs/DECISIONS.md) | choices made and rejected |
 | [MVP design](docs/specs/2026-12-27-sarah-mvp-design.md) | the approved design |
 | [MVP build plan](docs/plans/2026-12-27-sarah-mvp-plan.md) | step-by-step tasks |
+| [Workspaces design](docs/specs/2026-12-28-sarah-windows-design.md) | opening and moving windows |
 | [Settings design](docs/specs/2026-12-27-sarah-settings-design.md) | the settings window and voices |
 | [Settings build plan](docs/plans/2026-12-27-sarah-settings-plan.md) | its tasks |
 | [Contributing](CONTRIBUTING.md) | how to work on the project |

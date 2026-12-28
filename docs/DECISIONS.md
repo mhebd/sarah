@@ -27,3 +27,5 @@ All dated 2026-12-27.
 | 21 | A switch for the popup shown when an app opens; on by default | Switching off all popups | A failure must still be visible | Owner asked; assistant chose the scope |
 | 22 | The .deb carries the Python libraries; each user downloads models and voices with `sarah setup` | Bundling the models; installing libraries while the package installs | No network or root code at install; smaller file | Assistant; owner asked for the package |
 | 23 | Licence: GPL-3.0-or-later | MIT | Piper, which SARAH includes, is GPL-3.0 | Owner; assistant chose "or later" |
+| 24 | Move windows with a small GNOME Shell extension of SARAH's own | A ready-made window extension; simulating keys | Wayland blocks other ways; it can do nothing but list and move | Owner asked; assistant chose the method |
+| 25 | Opening on a workspace takes you there; moving leaves you where you are | Following both | An opened app is wanted now; a moved one is being put away | Assistant, in approved design |
