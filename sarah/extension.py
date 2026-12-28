@@ -20,9 +20,12 @@ def _shell_settings():
 
 def install(project: Path, system: Path = SYSTEM_DIR, settings=...) -> str:
     """Make GNOME load the extension at the next login. Returns what to tell the user."""
-    if not (system / UUID).exists():
-        data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
-        shutil.copytree(project / "extension", data / "gnome-shell/extensions" / UUID, dirs_exist_ok=True)
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    own = data / "gnome-shell/extensions" / UUID
+    if (system / UUID).exists():
+        shutil.rmtree(own, ignore_errors=True)  # GNOME would load it instead of the packaged one
+    else:
+        shutil.copytree(project / "extension", own, dirs_exist_ok=True)
     if settings is ...:
         settings = _shell_settings()
     if settings is None:

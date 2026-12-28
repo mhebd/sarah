@@ -59,3 +59,15 @@ def test_shipped_extension_matches_the_code_that_calls_it():
     assert json.loads((FILES / "metadata.json").read_text())["uuid"] == extension.UUID
     assert PATH in source and f'interface name="{INTERFACE}"' in source
     assert "get_title" not in source  # window titles are never read
+
+
+def test_an_old_copy_of_your_own_does_not_hide_the_packaged_one(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    old = tmp_path / "data/gnome-shell/extensions" / extension.UUID
+    old.mkdir(parents=True)
+    (old / "extension.js").write_text("// old")
+    other = old.parent / "someone@else"
+    other.mkdir()
+    (tmp_path / "system" / extension.UUID).mkdir(parents=True)
+    extension.install(tmp_path, tmp_path / "system", Settings())
+    assert not old.exists() and other.is_dir()

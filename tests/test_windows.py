@@ -1,29 +1,38 @@
 import json
+from dataclasses import replace
 
 import pytest
 
 from sarah.windows import Placer, Shell, Window, WindowsUnavailable
 
 
-def win(id, app="term.desktop", workspace=0, monitor=0, focused=False, used=0):
-    return Window(id, app, workspace, monitor, focused, used)
+def win(id, app="term.desktop", workspace=0, monitor=0, focused=False, used=0, ready=True):
+    return Window(id, app, workspace, monitor, focused, used, ready)
 
 
 class FakeShell:
     """The extension. `appears` adds a window once the clock passes a time."""
 
-    def __init__(self, *windows, monitors=2, appears=None):
+    def __init__(self, *windows, monitors=2, appears=None, draws=None, drops=0, only_primary=False):
         self.windows, self.monitors, self.appears = list(windows), monitors, appears
+        self.draws, self.drops, self.only_primary = draws, drops, only_primary
         self.moves, self.now = [], 0.0
 
     def list(self):
         if self.appears and self.now >= self.appears[0]:
             self.windows.append(self.appears[1])
             self.appears = None
-        return list(self.windows), self.monitors, int(self.monitors > 1)  # of two, the second is primary
+        if self.draws is not None and self.now >= self.draws:
+            self.windows = [replace(w, ready=True) for w in self.windows]
+        # of two displays, the second is primary
+        return list(self.windows), self.monitors, int(self.monitors > 1), self.only_primary
 
     def move(self, id, workspace, monitor, follow):
         self.moves.append((id, workspace, monitor, follow))
+        if self.drops:  # GNOME forgets a move made before the window has settled
+            self.drops -= 1
+        elif monitor >= 0:
+            self.windows = [replace(w, monitor=monitor) if w.id == id else w for w in self.windows]
         return True
 
     def sleep(self, seconds):
@@ -63,9 +72,18 @@ def test_waits_longer_for_an_app_that_was_not_open_and_never_moves_another():
 
 def test_no_second_display_is_said_without_waiting():
     shell = FakeShell(monitors=1)
-    problem = placer(shell).place_new("term.desktop", "Terminal", set(), 2, "secondary")
+    problem = placer(shell).place_new("term.desktop", "Terminal", set(), None, "secondary")
     assert problem == "There is no second display"
     assert shell.moves == [] and shell.now == 0
+
+
+def test_no_second_display_still_uses_the_workspace_asked_for():
+    shell = FakeShell(win(1), monitors=1)
+    assert placer(shell).move("term.desktop", "Terminal", 3, "secondary") == "There is no second display"
+    assert shell.moves == [(1, 2, -1, False)]
+    shell = FakeShell(monitors=1, appears=(0, win(2)))
+    problem = placer(shell).place_new("term.desktop", "Terminal", set(), 3, "secondary")
+    assert problem == "There is no second display" and shell.moves == [(2, 2, -1, True)]
 
 
 def test_primary_display_works_with_one_screen():
@@ -109,10 +127,11 @@ def test_shell_reads_the_extension_and_asks_it_to_move():
         if method == "Move":
             return (True,)
         window = {"id": 7, "app": "a.desktop", "workspace": 1, "monitor": 0, "focused": True, "used": 4}
-        return (json.dumps({"monitors": 2, "primary": 1, "windows": [window]}),)
+        window["ready"] = True
+        return (json.dumps({"monitors": 2, "primary": 1, "only_primary": False, "windows": [window]}),)
 
     shell = Shell(call)
-    assert shell.list() == ([Window(7, "a.desktop", 1, 0, True, 4)], 2, 1)
+    assert shell.list() == ([Window(7, "a.desktop", 1, 0, True, 4, True)], 2, 1, False)
     assert shell.move(7, 2, -1, False) is True
     assert calls == [("List", "()", ()), ("Move", "(tiib)", (7, 2, -1, False))]
 
@@ -121,3 +140,43 @@ def test_shell_reads_the_extension_and_asks_it_to_move():
 def test_a_reply_that_makes_no_sense_counts_as_unavailable(reply):
     with pytest.raises(WindowsUnavailable):
         Shell(lambda *args: reply).list()
+
+
+def test_waits_until_a_new_window_has_been_drawn():
+    shell = FakeShell(win(1, used=9), appears=(0.4, win(2, ready=False)), draws=5.0)
+    p = placer(shell)
+    assert p.place_new("term.desktop", "Terminal", {1}, None, "secondary") is None
+    assert shell.moves == [(2, -1, 0, True)] and shell.now >= 5  # never the old window
+
+
+def test_moves_again_when_the_move_did_not_hold():
+    shell = FakeShell(win(1, monitor=1), drops=2)
+    assert placer(shell).move("term.desktop", "Terminal", None, "secondary") is None
+    assert len(shell.moves) == 3 and shell.windows[0].monitor == 0
+
+
+def test_says_when_the_window_will_not_move():
+    shell = FakeShell(win(1, monitor=1), drops=100)
+    assert placer(shell).move("term.desktop", "Terminal", None, "secondary") == "I couldn't move Terminal"
+    assert len(shell.moves) < 10
+
+
+@pytest.mark.parametrize("window_on,display", [(0, None), (1, "secondary")])
+def test_a_second_display_without_workspaces_is_said(window_on, display):
+    shell = FakeShell(win(1, monitor=window_on), only_primary=True)
+    problem = placer(shell).move("term.desktop", "Terminal", 2, display)
+    assert problem == "Only your primary display has workspaces"
+    assert all(workspace == -1 for _, workspace, _, _ in shell.moves)
+    assert shell.windows[0].monitor == 0
+
+
+def test_workspaces_on_the_primary_display_still_work_with_that_setting():
+    shell = FakeShell(win(1, monitor=1), only_primary=True)
+    assert placer(shell).move("term.desktop", "Terminal", 2, None) is None
+    assert shell.moves == [(1, 1, -1, False)]
+
+
+def test_move_prefers_the_window_in_front_of_you():
+    shell = FakeShell(win(1, used=5, focused=True), win(2, used=50))
+    placer(shell).move("term.desktop", "Terminal", 2, None)
+    assert shell.moves[0][0] == 1

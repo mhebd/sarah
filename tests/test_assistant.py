@@ -227,7 +227,7 @@ def test_moves_an_open_app():
     assert rig.launched == [] and rig.opened == ["Moving Claude"]
 
 
-@pytest.mark.parametrize("said", ["this window", "it", "the current window"])
+@pytest.mark.parametrize("said", ["this window", "it", "the current window", "that window", "my window", "the active window"])
 def test_moves_the_window_in_use(said):
     windows = Windows()
     command([f"Sarah move {said} to primary display"], windows=windows)

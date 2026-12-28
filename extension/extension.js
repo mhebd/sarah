@@ -43,17 +43,23 @@ export default class SarahWindows extends Extension {
     // App IDs and positions only: window titles are never read.
     List() {
         const tracker = Shell.WindowTracker.get_default();
-        const focus = global.display.focus_window;
+        const windows = this._windows();
+        // a dialog in front counts as the window it belongs to
+        let focus = global.display.focus_window;
+        while (focus && !windows.includes(focus))
+            focus = focus.get_transient_for();
         return JSON.stringify({
             monitors: global.display.get_n_monitors(),
             primary: global.display.get_primary_monitor(),
-            windows: this._windows().map(w => ({
+            only_primary: Meta.prefs_get_workspaces_only_on_primary(),
+            windows: windows.map(w => ({
                 id: w.get_id(),
                 app: tracker.get_window_app(w)?.get_id() ?? '',
                 workspace: w.get_workspace().index(),
                 monitor: w.get_monitor(),
                 focused: w === focus,
                 used: w.get_user_time(),
+                ready: w.get_frame_rect().width > 0,  // drawn
             })),
         });
     }

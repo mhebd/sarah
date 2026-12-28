@@ -5,13 +5,13 @@ from typing import Literal
 import numpy as np
 
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
-from sarah.intent import has_wake_name, is_settings_request, parse
+from sarah.intent import THIS_WINDOW, has_wake_name, is_settings_request, parse
 from sarah.tasks import MOVE_WINDOWS, OPEN_APPS, is_on
 from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
-THIS_WINDOW = {"this", "it", "this window", "current window", "window", "this app"}
-NO_EXTENSION = "SARAH's window extension is not running. Run sarah install-service, then log out and in"
+# also what happens on the lock screen, where GNOME switches extensions off
+NO_EXTENSION = "I can't move windows right now. If the screen is not locked, run sarah install-service, then log out and in"
 
 
 def _frames(seconds: float) -> int:

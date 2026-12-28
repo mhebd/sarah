@@ -34,7 +34,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/wake.py` | wake detector behind one interface | openWakeWord speech embeddings |
 | `sarah/enroll.py` | live training, writes the voiceprint | audio, wake |
 | `sarah/stt.py` | command audio to text | faster-whisper |
-| `sarah/intent.py` | text to "open <name>" | none |
+| `sarah/intent.py` | text to "open <name>" or "move <name>", with a workspace or display | none |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup and speech | `notify-send`, `spd-say` |
 
@@ -61,6 +61,8 @@ On GNOME Wayland, asking for an app that is already open may only show an "is re
 | Situation | Behaviour |
 |---|---|
 | No voiceprint | popup asking to run training |
+| Window extension missing, or screen locked | apps still open; SARAH says the window could not be moved |
+| No second display | SARAH says so, and still uses a workspace asked for |
 | Wake phrase, then nothing | back to idle after about 5 s |
 | "Sarah" not in the words | nothing happens (`--explain` shows a popup) |
 | Not an "open" command | popup showing what was heard, no voice |

@@ -1,13 +1,13 @@
 # Decisions
 
-All dated 2026-12-27.
+Dated 2026-12-27; from 24 on, 2026-12-28.
 
 | # | Chosen | Rejected | Why | Who |
 |---|---|---|---|---|
 | 1 | Live voice training on the PC | Transcribing all speech (kept as fallback); Colab model training; cloud speech | Instant, local, like a phone assistant | Owner |
 | 2 | Voice reply and popup | Popup only; a window | Hands-free feedback, little to build | Owner |
 | 3 | No saved recordings | Keeping clips for testing | Not needed | Owner |
-| 4 | Do not bring open apps to the front in the MVP | A GNOME Shell add-on | Extra part to build and maintain | Owner |
+| 4 | Do not bring open apps to the front in the MVP (the extension of 24 came later) | A GNOME Shell add-on | Extra part to build and maintain | Owner |
 | 5 | Professional document set; root documents at the root, the rest in `docs/` | Everything in one folder | Standard layout | Owner |
 | 6 | Offline, Python, faster-whisper | Cloud services | Audio stays on the PC; runs on a CPU | Assistant, in approved design |
 | 7 | Only desktop-menu apps can be launched | Running commands by voice | Safety | Assistant, in approved design |

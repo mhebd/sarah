@@ -16,7 +16,9 @@ Say where an app should open, and move apps that are already open, between works
 
 - An app that makes no new window when opened has its existing window moved.
 - Moving an app that is not open: she says so and does not open it.
-- No second display: she says so. An open request still opens the app.
+- No second display: she says so. An open request still opens the app, and a workspace asked for is still used.
+- With GNOME's "workspaces only on the primary display", a workspace asked for on another display is refused with a reason.
+- A window is moved once it has been drawn, and the move is checked, as GNOME can forget one made too early.
 - A workspace beyond the last one: the last one is used (with GNOME's automatic workspaces, that is the empty one).
 - "Move windows" is a task with its own switch, on by default.
 

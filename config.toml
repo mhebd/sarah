@@ -1,7 +1,7 @@
 # SARAH settings.
 voice = true                 # speak replies as well as showing popups
 hide_mic_icon = false        # hide the desktop's microphone icon while SARAH listens
-popup_on_open = true         # show a popup when an app is opening
+popup_on_open = true         # show a popup when an app opens or a window moves
 allow_plain_sarah = true     # also wake on "Sarah" without "Hey"
 threshold_offset = -0.02     # lower = wakes more easily; the heard words are checked too
 command_timeout_s = 5.0      # how long to wait for a command after waking

@@ -93,3 +93,20 @@ def test_parse_where_to_put_it(text, expected):
 )
 def test_parse_keeps_names_that_only_look_like_places(text, expected):
     assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Sarah move the Chrome window to second workspace", Parsed("move", "chrome", 2)),
+        ("Sarah move that window to my second display", Parsed("move", "that window", display="secondary")),
+        ("Sarah move my window to display two", Parsed("move", "my window", display="secondary")),
+        ("Sarah move this window to display number one", Parsed("move", "this window", display="primary")),
+        ("Sarah move files to the 2nd monitor", Parsed("move", "files", display="secondary")),
+        ("Sarah open terminal on my 1st screen", Parsed("open", "terminal", display="primary")),
+        ("Sarah open terminal on my second workspace", Parsed("open", "terminal", 2)),
+        ("Sarah open window manager", Parsed("open", "window manager")),
+    ],
+)
+def test_parse_natural_ways_of_saying_where(text, expected):
+    assert parse(text) == expected

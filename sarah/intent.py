@@ -7,6 +7,8 @@ from typing import Literal
 WAKE_NAMES = {"sarah", "sara", "serah"}
 VERBS = {"open", "launch", "start"}
 MOVE_VERBS = {"move", "send", "put"}
+# ways of saying "the window in front of me"
+THIS_WINDOW = {"this", "it", "this window", "that window", "my window", "current window", "active window", "window", "this app"}
 OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
 
 
@@ -27,10 +29,11 @@ _ORDINAL = "|".join(_ORDINALS + [w for w in _NUMBERS if w[:1].isdigit() and not 
 _NUMBER = "|".join([*_NUMBERS, "to", "too"])  # "workspace two" is often heard as these
 # one "on the second workspace" or "secondary display" at the end of what was said
 _PLACE = re.compile(
-    r"(?:^| )(?:and )?(?:(?P<prep>on|to|onto|in|into|at|of) )?(?:the )?(?:"
+    r"(?:^| )(?:and )?(?:(?P<prep>on|to|onto|in|into|at|of) )?(?:(?:the|my) )?(?:"
     rf"(?P<nth>{_ORDINAL}) (?:workspace|work space)"
     rf"|(?:workspace|work space) (?:number )?(?P<number>{_NUMBER})"
-    r"|(?P<which>primary|main|first|secondary|second|external|other) (?:display|screen|monitor))$"
+    r"|(?P<which>primary|main|first|1st|secondary|second|2nd|external|other) (?:display|screen|monitor)"
+    r"|(?:display|screen|monitor) (?:number )?(?P<which_number>one|two|1|2))$"
 )
 
 
@@ -62,8 +65,8 @@ def _split_place(said: str) -> tuple[str, int | None, str | None]:
     said = re.sub(r"( please| for me)+$", "", said)
     rest, workspace, display, led = said, None, None, False
     while match := _PLACE.search(rest):
-        if which := match["which"]:
-            display = "primary" if which in ("primary", "main", "first") else "secondary"
+        if which := match["which"] or match["which_number"]:
+            display = "primary" if which in ("primary", "main", "first", "1st", "one", "1") else "secondary"
         else:
             word = match["nth"] or match["number"]
             workspace = _NUMBERS.get(word, 2)  # "to" and "too" stand for two
@@ -88,6 +91,8 @@ def parse(text: str) -> Parsed:
     verb, _, name = rest.partition(" ")
     name, workspace, display = _split_place(name)
     name = clean_name(name)
+    if verb in MOVE_VERBS and name not in THIS_WINDOW:
+        name = name.removesuffix(" window")  # "move the Chrome window"
     if verb in VERBS and name:
         return Parsed("open", name, workspace, display)
     if verb in MOVE_VERBS and name and (workspace or display):

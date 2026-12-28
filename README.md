@@ -24,7 +24,7 @@ It does not close apps, chat, or search the web.
 | "Hey Sarah, move Chrome to third workspace" | moves the window you used last; you stay where you are |
 | "Hey Sarah, move this window to primary display" | moves the window you are using |
 
-A workspace beyond the last one means the last one, and GNOME removes workspaces left empty. SARAH does not change your display settings.
+A workspace beyond the last one means the last one, and GNOME removes workspaces left empty. If GNOME is set to keep workspaces on the primary display only, SARAH says so when asked for a workspace on another display. SARAH does not change your display settings.
 
 This needs SARAH's GNOME extension, checked on GNOME Shell 46. `sarah install-service` switches it on; **log out and in once** afterwards. "Move windows" in SARAH Settings turns the feature off.
 
@@ -34,7 +34,7 @@ While SARAH listens she shows an icon in the top bar, with "SARAH Settings…" a
 
 ## Settings window
 
-Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown when an app opens, retrains your voice, turns tasks on or off and edits app nicknames. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
+Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown when an app opens or a window moves, retrains your voice, turns tasks on or off and edits app nicknames. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
 
 ## Voices
 
@@ -85,7 +85,9 @@ sarah install-service
 systemctl --user enable --now sarah
 ```
 
-To remove SARAH, first run `systemctl --user disable --now sarah`, then `sudo apt remove sarah`. Your voice data and settings in `~/.config/sarah`, the models in `~/.local/share/sarah`, the service file and the menu entry written by `install-service` stay until you delete them.
+To upgrade, install the newer `.deb`, then each user runs `sarah install-service`, `systemctl --user restart sarah`, and logs out and in.
+
+To remove SARAH, first run `systemctl --user disable --now sarah` and `gnome-extensions disable sarah-windows@mhebd.github.io`, then `sudo apt remove sarah`. Your voice data and settings in `~/.config/sarah`, the models in `~/.local/share/sarah`, the service file, the menu entry and, for a source install, the extension in `~/.local/share/gnome-shell/extensions` stay until you delete them.
 
 ## Commands
 
