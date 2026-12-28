@@ -1,0 +1,7 @@
+{
+  "uuid": "sarah-windows@mhebd.github.io",
+  "name": "SARAH windows",
+  "description": "Lets the SARAH voice assistant move windows between workspaces and displays. Lists app IDs and positions only, never titles.",
+  "url": "https://github.com/mhebd/sarah",
+  "shell-version": ["46"]
+}
