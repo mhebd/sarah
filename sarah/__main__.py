@@ -4,6 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from sarah import extension
 from sarah.apps import SETTINGS_APP, launch, list_apps, match_app
 from sarah.assistant import Assistant
 from sarah.audio import Microphone, MicrophoneError, SpeechDetector
@@ -26,7 +27,8 @@ from sarah.voices import VoiceDownloadError, download_voices
 from sarah.wake import PHRASES, Embedder, Voiceprint, VoiceprintError, WakeDetector
 from sarah.windows import Placer
 
-CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.toml"
+PROJECT = Path(__file__).resolve().parent.parent
+CONFIG_PATH = PROJECT / "config.toml"
 
 
 def open_app(words: list[str]) -> int:
@@ -159,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "install-service":
             print(f"Wrote {install()}")
             print(f"Wrote {install_menu_entry()}")
+            print(extension.install(PROJECT))
             print("Turn it on with: systemctl --user daemon-reload && systemctl --user enable --now sarah")
             return 0
         if args.command == "tray":

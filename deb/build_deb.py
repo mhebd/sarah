@@ -21,6 +21,7 @@ from packaging.requirements import Requirement  # noqa: E402
 
 from sarah import __version__  # noqa: E402
 from sarah.config import FEATURE_MODELS  # noqa: E402
+from sarah.extension import SYSTEM_DIR, UUID  # noqa: E402
 from sarah.service import render_menu_entry  # noqa: E402
 
 HOME = Path("/opt/sarah")
@@ -135,6 +136,8 @@ def stage(root: Path, project: Path, site_packages: Path, bundled, system, versi
     _write(root / "usr/bin/sarah", command, 0o755)
     entry = render_menu_entry(HOME, HOME / ".venv/bin/python")
     _write(root / "usr/share/applications/org.sarah.Settings.desktop", entry)
+    for name in ("extension.js", "metadata.json"):
+        _copy(project / "extension" / name, root / SYSTEM_DIR.relative_to("/") / UUID / name)
 
     size = sum(p.stat().st_size for p in root.rglob("*") if p.is_file() and not p.is_symlink())
     control = CONTROL.format(version=version, size=size // 1024, depends=", ".join(APT_DEPENDS + system))

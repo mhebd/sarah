@@ -179,4 +179,6 @@ def test_install_service_also_writes_the_menu_entry(monkeypatch, tmp_path, capsy
     assert cli.main(["install-service"]) == 0
     entry = tmp_path / "data/applications/org.sarah.Settings.desktop"
     assert "-m sarah settings" in entry.read_text()
-    assert str(entry) in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert str(entry) in out and "windows cannot be moved" in out  # the fake desktop has no GNOME Shell
+    assert (tmp_path / "data/gnome-shell/extensions/sarah-windows@mhebd.github.io/extension.js").is_file()

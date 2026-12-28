@@ -64,6 +64,8 @@ def make_project(tmp_path):
     write(project / "README.md")
     write(project / "SECURITY.md")
     write(project / "LICENSE")
+    write(project / "extension" / "extension.js")
+    write(project / "extension" / "metadata.json")
     write(project / ".venv" / "secret.npz")
     site = tmp_path / "site-packages"
     write(site / "lib" / "code.py")
@@ -105,6 +107,8 @@ def test_package_layout_holds_only_what_it_should(tmp_path):
         *(f"{site}/openwakeword/resources/models/{name}" for name in FEATURE_MODELS),
         "usr/bin/sarah",
         "usr/share/applications/org.sarah.Settings.desktop",
+        "usr/share/gnome-shell/extensions/sarah-windows@mhebd.github.io/extension.js",
+        "usr/share/gnome-shell/extensions/sarah-windows@mhebd.github.io/metadata.json",
     ])
 
 
