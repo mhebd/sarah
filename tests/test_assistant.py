@@ -2,9 +2,10 @@ import numpy as np
 import pytest
 
 from sarah.apps import App
-from sarah.assistant import Assistant
+from sarah.assistant import NO_EXTENSION, Assistant
 from sarah.audio import FRAME
 from sarah.config import Config
+from sarah.windows import WindowsUnavailable
 
 CLAUDE = App("com.anthropic.Claude.desktop", "Claude")
 QUIET = np.zeros(FRAME, dtype=np.int16)
@@ -169,3 +170,86 @@ def test_says_when_settings_cannot_be_opened():
 )
 def test_only_a_successful_opening_uses_the_opening_reply(heard, opened):
     assert command([heard], open_settings=lambda: True).opened == opened
+
+
+class Windows:
+    """A stand-in for Placer: records what was asked and answers with `problem`."""
+
+    def __init__(self, problem=None, broken=False):
+        self.problem, self.broken, self.calls = problem, broken, []
+
+    def _answer(self, *call):
+        if self.broken:
+            raise WindowsUnavailable("no extension")
+        self.calls.append(call)
+        return self.problem
+
+    def snapshot(self):
+        if self.broken:
+            raise WindowsUnavailable("no extension")
+        return {1, 2}
+
+    def place_new(self, *args):
+        return self._answer("new", *args)
+
+    def move(self, *args):
+        return self._answer("move", *args)
+
+
+def test_opens_on_a_workspace_and_display():
+    windows = Windows()
+    rig = command(["Sarah open Claude on workspace two, secondary display"], windows=windows)
+    assert rig.launched == [CLAUDE] and rig.said == ["Opening Claude"]
+    assert windows.calls == [("new", CLAUDE.id, "Claude", {1, 2}, 2, "secondary")]
+
+
+def test_plain_opening_leaves_windows_alone():
+    windows = Windows(broken=True)
+    assert command(["Sarah open Claude"], windows=windows).said == ["Opening Claude"]
+
+
+def test_a_placing_problem_is_said_after_opening():
+    rig = command(["Sarah open Claude on second display"], windows=Windows("There is no second display"))
+    assert rig.said == ["Opening Claude", "There is no second display"]
+
+
+@pytest.mark.parametrize("text", ["Sarah open Claude on second workspace", "Sarah move Claude to second workspace"])
+def test_without_the_extension_it_says_how_to_get_it(text):
+    rig = command([text], windows=Windows(broken=True))
+    assert rig.said[-1] == NO_EXTENSION
+    assert rig.launched == ([CLAUDE] if "open" in text else [])
+
+
+def test_moves_an_open_app():
+    windows = Windows()
+    rig = command(["Sarah move Claude to second workspace"], windows=windows)
+    assert windows.calls == [("move", CLAUDE.id, "Claude", 2, None)]
+    assert rig.launched == [] and rig.opened == ["Moving Claude"]
+
+
+@pytest.mark.parametrize("said", ["this window", "it", "the current window"])
+def test_moves_the_window_in_use(said):
+    windows = Windows()
+    command([f"Sarah move {said} to primary display"], windows=windows)
+    assert windows.calls[0][1] is None and windows.calls[0][3:] == (None, "primary")
+
+
+def test_a_move_problem_is_said_alone():
+    rig = command(["Sarah move Claude to second workspace"], windows=Windows("Claude isn't open"))
+    assert rig.said == ["Claude isn't open"] and rig.opened == []
+
+
+def test_cannot_move_an_unknown_app():
+    windows = Windows()
+    rig = command(["Sarah move photoshop to second workspace"], windows=windows)
+    assert rig.said == ["I couldn't find photoshop"] and windows.calls == []
+
+
+def test_move_windows_switched_off():
+    windows, off = Windows(), Config(tasks={"move_windows": False})
+    moved = command(["Sarah move Claude to second workspace"], windows=windows, config=off)
+    assert moved.said == ["Moving windows is turned off"]
+    opened = command(["Sarah open Claude on second workspace"], windows=windows, config=off)
+    assert opened.launched == [CLAUDE]
+    assert opened.said == ["Opening Claude", "Moving windows is turned off"]
+    assert windows.calls == []

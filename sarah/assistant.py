@@ -6,9 +6,12 @@ import numpy as np
 
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
 from sarah.intent import has_wake_name, is_settings_request, parse
-from sarah.tasks import OPEN_APPS, is_on
+from sarah.tasks import MOVE_WINDOWS, OPEN_APPS, is_on
+from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
+THIS_WINDOW = {"this", "it", "this window", "current window", "window", "this app"}
+NO_EXTENSION = "SARAH's window extension is not running. Run sarah install-service, then log out and in"
 
 
 def _frames(seconds: float) -> int:
@@ -20,8 +23,9 @@ class Assistant:
 
     def __init__(
         self, wake, is_speech, transcribe, find_app, launch, feedback, flush, config,
-        report=lambda event: None, explain: bool = False, open_settings=lambda: False,
+        report=lambda event: None, explain: bool = False, open_settings=lambda: False, windows=None,
     ):
+        self._windows = windows
         self._wake = wake
         self._config = config
         self._open_settings = open_settings
@@ -95,21 +99,78 @@ class Assistant:
             self._report("opening apps is off")
             self._feedback.say(OPEN_APPS.off_reply)
         elif command.kind == "open":
-            app = self._find_app(command.name)
-            if app is None:
-                self._report("no matching app")
-                self._feedback.say(f"I couldn't find {command.name}")
-            elif self._launch(app):
-                self._report(f"opening {app.name}")
-                self._feedback.opened(f"Opening {app.name}")
-            else:
-                self._report(f"could not open {app.name}")
-                self._feedback.say(f"I couldn't open {app.name}")
+            self._open(command)
+        elif command.kind == "move":
+            self._move(command)
         else:
             self._report("not an open command")
             self._feedback.notify(f"Heard: {text}")
         self._flush()  # drop what the microphone picked up while replying
         self._finish()
+
+    def _find(self, name: str):
+        app = self._find_app(name)
+        if app is None:
+            self._report("no matching app")
+            self._feedback.say(f"I couldn't find {name}")
+        return app
+
+    def _open(self, command) -> None:
+        app = self._find(command.name)
+        if app is None:
+            return
+        placing = bool(command.workspace or command.display)
+        allowed = placing and is_on(self._config, MOVE_WINDOWS)
+        before = None
+        if allowed and self._windows:
+            try:
+                before = self._windows.snapshot()  # so that the new window can be told apart
+            except WindowsUnavailable:
+                pass
+        if not self._launch(app):
+            self._report(f"could not open {app.name}")
+            self._feedback.say(f"I couldn't open {app.name}")
+            return
+        self._report(f"opening {app.name}")
+        self._feedback.opened(f"Opening {app.name}")
+        if not placing:
+            return
+        if not allowed:
+            self._feedback.say(MOVE_WINDOWS.off_reply)
+            return
+        problem = NO_EXTENSION
+        if before is not None:
+            try:
+                problem = self._windows.place_new(app.id, app.name, before, command.workspace, command.display)
+            except WindowsUnavailable:
+                pass
+        if problem:
+            self._report("could not place the window")
+            self._feedback.say(problem)
+
+    def _move(self, command) -> None:
+        if not is_on(self._config, MOVE_WINDOWS):
+            self._report("moving windows is off")
+            self._feedback.say(MOVE_WINDOWS.off_reply)
+            return
+        app_id, name = None, "this window"
+        if command.name not in THIS_WINDOW:
+            app = self._find(command.name)
+            if app is None:
+                return
+            app_id, name = app.id, app.name
+        problem = NO_EXTENSION
+        if self._windows:
+            try:
+                problem = self._windows.move(app_id, name, command.workspace, command.display)
+            except WindowsUnavailable:
+                pass
+        if problem:
+            self._report("could not move a window")
+            self._feedback.say(problem)
+        else:
+            self._report(f"moving {name}")
+            self._feedback.opened(f"Moving {name}")
 
     def _finish(self) -> None:
         self._wake.reset()

@@ -24,6 +24,7 @@ from sarah.stt import HINT, Transcriber
 from sarah.tray import Tray
 from sarah.voices import VoiceDownloadError, download_voices
 from sarah.wake import PHRASES, Embedder, Voiceprint, VoiceprintError, WakeDetector
+from sarah.windows import Placer
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.toml"
 
@@ -126,7 +127,7 @@ def listen(explain: bool) -> int:
         Feedback(config.voice, speak=speaker.say, popup_on_open=config.popup_on_open),
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
-        open_settings=lambda: launch(SETTINGS_APP),
+        open_settings=lambda: launch(SETTINGS_APP), windows=Placer(),
     )
     listening = f"Listening for: {', '.join(phrases)}. Press Ctrl+C to stop."
     try:
