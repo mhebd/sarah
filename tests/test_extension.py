@@ -71,3 +71,10 @@ def test_an_old_copy_of_your_own_does_not_hide_the_packaged_one(tmp_path, monkey
     (tmp_path / "system" / extension.UUID).mkdir(parents=True)
     extension.install(tmp_path, tmp_path / "system", Settings())
     assert not old.exists() and other.is_dir()
+
+
+def test_a_source_folder_uses_its_own_extension_even_with_the_package_installed(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    (tmp_path / "system" / extension.UUID).mkdir(parents=True)
+    extension.install(project(tmp_path), tmp_path / "system", Settings())
+    assert (tmp_path / "data/gnome-shell/extensions" / extension.UUID / "extension.js").is_file()

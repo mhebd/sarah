@@ -22,11 +22,13 @@ def install(project: Path, system: Path | None = None, settings=...) -> str:
     """Make GNOME load the extension at the next login. Returns what to tell the user."""
     data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
     own = data / "gnome-shell/extensions" / UUID
-    system = system or SYSTEM_DIR
-    if (system / UUID).exists():
-        shutil.rmtree(own, ignore_errors=True)  # GNOME would load it instead of the packaged one
+    source = project / "extension"  # a source folder has it, the package does not
+    if source.is_dir():
+        shutil.copytree(source, own, dirs_exist_ok=True)  # GNOME prefers this over a packaged one
+    elif ((system or SYSTEM_DIR) / UUID).is_dir():
+        shutil.rmtree(own, ignore_errors=True)
     else:
-        shutil.copytree(project / "extension", own, dirs_exist_ok=True)
+        return "SARAH's window extension is missing, so windows cannot be moved."
     if settings is ...:
         settings = _shell_settings()
     if settings is None:
