@@ -9,8 +9,8 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 | Audio | Held in memory only. Never written to disk, never sent off the PC. |
 | Network | None while running. Speech models and voices are downloaded once, during setup. |
 | Voices | Seven files from a fixed revision of `rhasspy/piper-voices`, each kept only if its checksum matches. |
-| Actions | Only apps in the desktop app list can be launched (SARAH Settings is one of them), and windows can be moved between workspaces and displays. No shell commands, no arguments taken from speech. |
-| Window extension | A GNOME Shell extension of SARAH's offers two session D-Bus methods: list windows (app IDs and positions, never titles) and move one. Any program in your session can call them. |
+| Actions | Only apps in the desktop app list can be launched (SARAH Settings is one of them), and windows can be moved, minimized, maximized and closed. Closing is a request, as clicking X: the app can ask about unsaved work, and is never forced to end. No shell commands, no arguments taken from speech. |
+| Window extension | A GNOME Shell extension of SARAH's offers three session D-Bus methods: list windows (app IDs, positions and states, never titles), move one, and close, minimize, maximize or restore one. Any program in your session can call them. |
 | Voiceprint | Numbers derived from your voice, in `~/.config/sarah/voiceprint.npz`, readable by you only (mode 0600). Delete the file to remove it. |
 | Heard text | Shown in popups. Not written to logs. |
 | Privileges | Runs as your user, as a systemd user service. Never as root. |

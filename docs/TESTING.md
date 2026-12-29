@@ -74,3 +74,13 @@ After logging out and in, with a second screen plugged in:
 3. "Open Chrome on workspace three, secondary display".
 4. Unplug the screen and ask for the secondary display: SARAH says there is none.
 5. Switch off "Move windows" in SARAH Settings: she says it is off.
+
+## Closing, minimizing and maximizing (by hand)
+
+After logging out and in:
+
+1. "Minimize terminal", then "restore terminal".
+2. "Maximize this window", then "restore this window".
+3. With two Terminal windows: "close terminal" closes one, "close all terminal windows" the rest.
+4. Type in Text Editor without saving, then "close text editor": it asks about saving, and SARAH says it is still open.
+5. Switch off "Close apps" in SARAH Settings: "close terminal" is refused, "minimize terminal" works.

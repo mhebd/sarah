@@ -13,7 +13,7 @@ In development. Opening apps from typed text, command parsing, voice training, t
 - Opens any app that appears in your app menu.
 - Replies by voice and popup, and starts at login.
 
-It does not close apps, chat, or search the web.
+It does not type into apps, chat, or search the web.
 
 ## Workspaces and displays
 
@@ -26,7 +26,19 @@ It does not close apps, chat, or search the web.
 
 A workspace beyond the last one means the last one, and GNOME removes workspaces left empty. If GNOME is set to keep workspaces on the primary display only, SARAH says so when asked for a workspace on another display. SARAH does not change your display settings.
 
-This needs SARAH's GNOME extension, checked on GNOME Shell 46. `sarah install-service` switches it on; **log out and in once** afterwards. "Move windows" in SARAH Settings turns the feature off.
+This and the next part need SARAH's GNOME extension, checked on GNOME Shell 46. `sarah install-service` switches it on; **log out and in once** afterwards. "Move windows" in SARAH Settings turns the feature off.
+
+## Closing, minimizing and maximizing
+
+| Say | What happens |
+|---|---|
+| "Hey Sarah, close Chrome" | closes the Chrome window you used last, as if you clicked X |
+| "Hey Sarah, close all Chrome windows" | closes every Chrome window |
+| "Hey Sarah, minimize Chrome" | minimizes the window you used last |
+| "Hey Sarah, maximize this window" | maximizes the window you are using |
+| "Hey Sarah, restore Chrome" | brings back a minimized window, or returns a maximized one to its earlier size |
+
+An app with unsaved work can still ask about it; SARAH never forces an app to end. An app that does not ask closes at once. "Close apps" and "Minimize and maximize" in SARAH Settings turn these off.
 
 ## Tray icon
 
@@ -34,7 +46,7 @@ While SARAH listens she shows an icon in the top bar, with "SARAH Settings…" a
 
 ## Settings window
 
-Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown when an app opens or a window moves, retrains your voice, turns tasks on or off and edits app nicknames. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
+Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown after a command that worked, retrains your voice, turns tasks on or off and edits app nicknames. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
 
 ## Voices
 
@@ -67,6 +79,8 @@ systemctl --user enable --now sarah
 ```
 
 Then log out and in once, so that GNOME loads the window extension. The tray icon needs AppIndicator support. Ubuntu-based desktops usually have it; plain GNOME needs an extension.
+
+After changing the code, run `systemctl --user restart sarah`. After changing `extension/`, run `install-service` again, then log out and in. A source folder's extension is used even if the package is installed too.
 
 ## Install from the package
 

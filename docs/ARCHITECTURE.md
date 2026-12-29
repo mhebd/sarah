@@ -34,7 +34,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/wake.py` | wake detector behind one interface | openWakeWord speech embeddings |
 | `sarah/enroll.py` | live training, writes the voiceprint | audio, wake |
 | `sarah/stt.py` | command audio to text | faster-whisper |
-| `sarah/intent.py` | text to "open <name>" or "move <name>", with a workspace or display | none |
+| `sarah/intent.py` | text to "open", "move", "close", "minimize", "maximize" or "restore" and a name, with a workspace or display for the first two | none |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup and speech | `notify-send`, `spd-say` |
 
@@ -61,7 +61,8 @@ On GNOME Wayland, asking for an app that is already open may only show an "is re
 | Situation | Behaviour |
 |---|---|
 | No voiceprint | popup asking to run training |
-| Window extension missing, or screen locked | apps still open; SARAH says the window could not be moved |
+| Window extension missing, or screen locked | apps still open; SARAH says she cannot control windows |
+| Window still there 3 s after "close" | SARAH says it is still open and may be asking something |
 | No second display | SARAH says so, and still uses a workspace asked for |
 | Wake phrase, then nothing | back to idle after about 5 s |
 | "Sarah" not in the words | nothing happens (`--explain` shows a popup) |
@@ -107,4 +108,4 @@ Each deliberate start or restart first clears systemd's start limit, which would
 
 ## Workspaces and displays
 
-Wayland lets no ordinary program move another's windows, so `extension/` is a small GNOME Shell extension that lists and moves them over D-Bus. All choices are made in `windows.py`: which window, waiting up to 15 s for the new window of an app just opened (3 s before reusing an open one), and what to tell the user. `extension.py` copies and switches on the extension; the `.deb` installs it system-wide. To try the extension without touching your session, run `gnome-shell --headless --virtual-monitor 1280x720 --virtual-monitor 1024x768` inside `dbus-run-session` with throwaway `HOME` and `XDG_*` folders.
+Wayland lets no ordinary program move another's windows, so `extension/` is a small GNOME Shell extension that lists, moves, closes, minimizes, maximizes and restores them over D-Bus. All choices are made in `windows.py`: which window, waiting up to 15 s for the new window of an app just opened (3 s before reusing an open one), and what to tell the user. `extension.py` switches on the extension and, from a source folder, copies it to the user's own extensions, which GNOME prefers; the `.deb` installs it system-wide. To try the extension without touching your session, run `gnome-shell --headless --virtual-monitor 1280x720 --virtual-monitor 1024x768` inside `dbus-run-session` with throwaway `HOME` and `XDG_*` folders.

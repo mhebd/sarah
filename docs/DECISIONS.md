@@ -1,6 +1,6 @@
 # Decisions
 
-Dated 2026-12-27; from 24 on, 2026-12-28.
+Dated 2026-12-27; 24 and 25, 2026-12-28; from 26 on, 2026-12-29.
 
 | # | Chosen | Rejected | Why | Who |
 |---|---|---|---|---|
@@ -29,3 +29,6 @@ Dated 2026-12-27; from 24 on, 2026-12-28.
 | 23 | Licence: GPL-3.0-or-later | MIT | Piper, which SARAH includes, is GPL-3.0 | Owner; assistant chose "or later" |
 | 24 | Move windows with a small GNOME Shell extension of SARAH's own | A ready-made window extension; simulating keys | Wayland blocks other ways; it can do nothing but list and move | Owner asked; assistant chose the method |
 | 25 | Opening on a workspace takes you there; moving leaves you where you are | Following both | An opened app is wanted now; a moved one is being put away | Assistant, in approved design |
+| 26 | "Close Chrome" closes one window, the last used; "close all Chrome windows" closes them all | Closing all of them at once | A misheard command does less harm; the same rule as for moving | Assistant, in approved design |
+| 27 | Close by asking, as clicking X | Ending the process | Apps can still ask about unsaved work | Assistant, in approved design |
+| 28 | A source folder's extension wins over a packaged one | The packaged one always winning | SARAH is developed from the source folder with the package still installed | Owner asked to run from the project; assistant chose the method |
