@@ -162,6 +162,15 @@ def test_only_one_holder_of_the_listening_lock(tmp_path):
         assert again
 
 
+def test_menu_entry_uses_the_tray_icon():
+    from sarah.tray_icon import ICONS
+
+    project = Path(__file__).resolve().parent.parent
+    line = next(l for l in render_menu_entry(project, PYTHON).splitlines() if l.startswith("Icon="))
+    icon = Path(line.removeprefix("Icon="))
+    assert icon.parent == ICONS and icon.is_file()
+
+
 def test_menu_entry_quotes_a_path_with_spaces():
     lines = render_menu_entry(PROJECT, PYTHON).splitlines()
     assert 'Exec="/home/u/My App & Hub/.venv/bin/python" -m sarah settings' in lines

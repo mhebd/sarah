@@ -70,7 +70,7 @@ Name={name}
 Comment=Settings for the SARAH voice assistant
 Exec="{python}" -m sarah settings
 Path={project}
-Icon=audio-input-microphone
+Icon={icon}
 Terminal=false
 Categories=Settings;
 StartupWMClass=org.sarah.Settings
@@ -84,7 +84,8 @@ def render_menu_entry(project_dir: Path, python: Path) -> str:
     # then every backslash is doubled again, as in any desktop-entry value
     quoted = quoted.replace("\\", "\\\\").replace("%", "%%")
     directory = str(project_dir).replace("\\", "\\\\")
-    return MENU_ENTRY.format(name=SETTINGS_APP.name, python=quoted, project=directory)
+    icon = f"{directory}/sarah/icons/sarah-tray-symbolic.svg"  # the same as in the tray
+    return MENU_ENTRY.format(name=SETTINGS_APP.name, python=quoted, project=directory, icon=icon)
 
 
 def install_menu_entry() -> Path:
