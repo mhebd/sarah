@@ -13,6 +13,7 @@ INTERFACE = "io.github.mhebd.SarahWindows"
 NEW_WINDOW_S = 15.0  # a slow app, opening for the first time
 REUSE_S = 3.0  # an open app that has made no new window by now is not going to
 STEP_S = 0.2
+JUST_NOW_S = 60.0  # how long "restore it" means the window SARAH last minimized
 CLOSE_S = 3.0  # a window still there after this is probably asking about unsaved work
 
 
@@ -29,8 +30,8 @@ class Window:
     focused: bool
     last_used: int
     ready: bool = True  # drawn; a move made before that is forgotten
-    minimized: bool = False
-    maximized: bool = False
+    minimized: bool | None = False  # None: the loaded extension is too old to say
+    maximized: bool | None = False
 
 
 def _call(method: str, signature: str, args: tuple):
@@ -58,7 +59,7 @@ class Shell:
             windows = [
                 Window(w["id"], w["app"], w["workspace"], w["monitor"], w["focused"], w["used"], w["ready"],
                        # not sent by the extension of 0.2.0, which stays loaded until the next login
-                       w.get("minimized", False), w.get("maximized", False))
+                       w.get("minimized"), w.get("maximized"))
                 for w in data["windows"]
             ]
             return windows, int(data["monitors"]), int(data["primary"]), bool(data["only_primary"])
@@ -98,6 +99,7 @@ class Placer:
 
     def __init__(self, shell=None, sleep=time.sleep, clock=time.monotonic):
         self._shell, self._sleep, self._clock = shell or Shell(), sleep, clock
+        self._put_away: tuple[set[int], float] = (set(), 0.0)  # what was last minimized, and when
 
     def snapshot(self) -> set[int]:
         """The windows there are now; take it before opening an app."""
@@ -162,14 +164,18 @@ class Placer:
         With no app it is the window in use.
         """
         windows = [w for w in self._shell.list()[0] if w.ready]
+        if any(w.minimized is None for w in windows):
+            raise WindowsUnavailable("the loaded extension is from an older version")
         if app_id is not None:
             mine = [w for w in windows if w.app_id == app_id]
             if not mine:
                 return f"{name} isn't open"
         else:
             mine = [w for w in windows if w.focused]
-            if action == "restore" and not any(w.maximized for w in mine):
-                mine = [w for w in windows if w.minimized]  # "minimize this window", then "restore it"
+            if action == "restore":
+                ids, when = self._put_away
+                just_now = [w for w in windows if w.minimized and w.id in ids and self._clock() - when < JUST_NOW_S]
+                mine = just_now or mine or [w for w in windows if w.minimized]
             if not mine:
                 return f"There is no window to {action}"
 
@@ -190,6 +196,8 @@ class Placer:
             return f"{name[:1].upper()}{name[1:]} is {otherwise}"
 
         refused = {w.id for w in chosen if not self._shell.act(w.id, action)}
+        # only the command right after a minimize can mean what was minimized
+        self._put_away = ({w.id for w in chosen} - refused if action == "minimize" else set()), self._clock()
         if action == "close":
             left = self._wait_until_closed({w.id for w in chosen})
             if left - refused:

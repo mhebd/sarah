@@ -99,3 +99,16 @@ def test_plain_settings_is_still_the_system_app():
 def test_nickname_with_words_the_parser_drops_still_works(nickname):
     spoken = parse(f"Sarah open {nickname}").name
     assert match_app(spoken, APPS, {nickname: "google-chrome.desktop"}, 0.75).id == "google-chrome.desktop"
+
+
+@pytest.mark.parametrize("said", ["terminal tab", "terminal 2", "but terminal", "not terminal", "terminol"])
+def test_exact_matching_takes_no_near_misses(said):
+    apps = [App("term.desktop", "Terminal"), App("chrome.desktop", "Google Chrome")]
+    assert match_app(said, apps, {}, 0.6) is not None
+    assert match_app(said, apps, {}, 0.6, exact=True) is None
+
+
+@pytest.mark.parametrize("said", ["terminal", "chrome", "google chrome", "browser", "chrome app"])
+def test_exact_matching_still_takes_part_of_a_name_and_nicknames(said):
+    apps = [App("term.desktop", "Terminal"), App("chrome.desktop", "Google Chrome")]
+    assert match_app(said, apps, {"browser": "chrome.desktop"}, 0.6, exact=True)

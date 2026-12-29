@@ -12,7 +12,7 @@ from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
 # also what happens on the lock screen, where GNOME switches extensions off
-NO_EXTENSION = "I can't control windows right now. If the screen is not locked, log out and in once"
+NO_EXTENSION = "I can't control windows right now. If the screen is not locked, run SARAH's install-service again, then log out and in"
 WINDOW_REPLIES = {"close": "Closing", "minimize": "Minimizing", "maximize": "Maximizing", "restore": "Restoring"}
 
 
@@ -112,8 +112,8 @@ class Assistant:
         self._flush()  # drop what the microphone picked up while replying
         self._finish()
 
-    def _find(self, name: str):
-        app = self._find_app(name)
+    def _find(self, name: str, exact: bool = False):
+        app = self._find_app(name, exact)
         if app is None:
             self._report("no matching app")
             self._feedback.say(f"I couldn't find {name}")
@@ -172,7 +172,9 @@ class Assistant:
             return
         app_id, name = None, "this window"
         if command.name not in THIS_WINDOW:
-            app = SETTINGS_APP if is_settings_request(command.name) else self._find(command.name)
+            app = SETTINGS_APP if is_settings_request(command.name) else self._find(
+                command.name, exact=command.kind == "close"  # "close the Terminal tab" must not close Terminal
+            )
             if app is None:
                 return
             app_id, name = app.id, app.name

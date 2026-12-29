@@ -48,11 +48,15 @@ class Rig:
         def flush():
             self.flushes += 1
 
+        def find_app(name, exact=False):
+            self.exact = exact
+            return CLAUDE if name == "claude" else None
+
         self.assistant = Assistant(
             Wake(),
             lambda frame: bool(frame.any()),
             transcribe,
-            lambda name: CLAUDE if name == "claude" else None,
+            find_app,
             launch,
             Feedback(),
             flush,
@@ -304,3 +308,14 @@ def test_window_actions_switched_off(key, said, reply):
     other = {"close_apps": "minimize Claude", "window_size": "close Claude"}[key]
     command([f"Sarah {other}"], windows=windows, config=off)
     assert len(windows.calls) == 1  # each switch is for its own commands only
+
+
+@pytest.mark.parametrize("verb,exact", [("open", False), ("minimize", False), ("close", True)])
+def test_closing_takes_no_near_miss_of_a_name(verb, exact):
+    assert command([f"Sarah {verb} Claude"], windows=Windows()).exact is exact
+
+
+def test_the_app_means_the_window_in_use():
+    windows = Windows()
+    command(["Sarah close the app"], windows=windows)
+    assert windows.calls == [("close", None, "this window", False)]

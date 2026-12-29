@@ -116,8 +116,8 @@ def listen(explain: bool) -> int:
     if config.voice and not speaker.load():
         print("The chosen voice is not available; using the built-in one.", flush=True)
 
-    def find_app(name):  # the list is re-read, so newly installed apps are found
-        return match_app(name, list_apps(), config.aliases, config.match_cutoff)
+    def find_app(name, exact=False):  # the list is re-read, so newly installed apps are found
+        return match_app(name, list_apps(), config.aliases, config.match_cutoff, exact)
 
     tray = Tray()
     tray.start()

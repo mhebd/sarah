@@ -21,4 +21,5 @@
 - A `.deb` package, built with `deb/build_deb.py`.
 - Licensed under GPL-3.0-or-later; install steps in the README.
 - 0.2.0: open apps on a chosen workspace or display, and move open windows (needs SARAH's GNOME extension).
-- Unreleased: close, minimize, maximize and restore windows by voice, each with a switch in Settings (log out and in once for the new extension).
+- Unreleased: close, minimize, maximize and restore windows by voice, each with a switch in Settings (run `install-service` again, then log out and in, for the new extension).
+- SARAH Settings has the tray icon as its app icon.

@@ -26,13 +26,14 @@ Popups with heard text may stay in the desktop's notification list until you cle
 
 | Threat | Effect | Response |
 |---|---|---|
-| TV or conversation wakes SARAH | An unwanted app might open | The transcribed words must include "Sarah" and a command; threshold set from your background speech; tested for an hour |
-| Someone imitates your voice, or plays a recording of it | They can open an app | Accepted: this is not authentication, and it only opens apps |
-| Misheard command | Wrong app opens | Weak matches launch nothing |
+| TV or conversation wakes SARAH | An unwanted app might open, or a window close | The transcribed words must include "Sarah" and a command; threshold set from your background speech; tested for an hour |
+| Someone imitates your voice, or plays a recording of it | They can open an app, or close a window; an app that does not ask loses unsaved work | Accepted: this is not authentication. "Close apps" can be switched off |
+| Misheard command | Wrong app opens, or wrong window closes | Weak matches launch nothing. Closing takes only an app's name, part of it or its nickname, one window unless "all" is said, and never "all but" |
+| You talk to someone called Sarah | "Sarah, close the window" closes the one in use | Accepted: the app can still ask; "Close apps" can be switched off |
 | A malicious desktop entry in your home folder | Launched if you ask for it by name | Same trust as your app menu |
 | Voiceprint file copied | Someone gets voice-derived numbers | User-only permissions; no audio inside |
 
-**Voice matching is not a lock.** Never use it to protect anything, and do not add actions that delete, send or buy without a new review of this document.
+**Voice matching is not a lock.** Never use it to protect anything, and do not add actions that delete, send or buy without a new review of this document (closing windows was reviewed on 2026-12-29).
 
 ## Reporting a problem
 

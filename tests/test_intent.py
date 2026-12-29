@@ -128,6 +128,7 @@ def test_parse_natural_ways_of_saying_where(text, expected):
         ("Sarah minimise this window", Parsed("minimize", "this window")),
         ("Sarah maximise the terminal", Parsed("maximize", "terminal")),
         ("Sarah maximize it", Parsed("maximize", "it")),
+        ("Sarah close the app", Parsed("close", "app")),
         ("Sarah restore terminal", Parsed("restore", "terminal")),
     ],
 )
@@ -139,7 +140,9 @@ def test_parse_window_actions(text, expected):
     "said",
     [
         "close", "minimize", "close all", "close all windows", "close all my windows", "close all these windows",
-        "close all open windows", "close Chrome on second workspace", "minimize this window on secondary display",
+        "close all open windows", "close all apps", "quit it", "close all windows but Terminal",
+        "close all windows except Google Chrome", "close everything but Terminal", "close not Terminal",
+        "minimize all other windows", "minimize all windows but Terminal", "close Chrome on second workspace", "minimize this window on secondary display",
     ],
 )
 def test_an_unclear_window_action_is_not_a_command(said):

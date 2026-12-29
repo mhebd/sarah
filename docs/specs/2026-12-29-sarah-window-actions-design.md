@@ -16,6 +16,8 @@ Close, minimize, maximize and bring back the windows of open apps by voice.
 
 - Closing is the same as clicking X: the app may ask about unsaved work. SARAH never forces an app to end. An app that asks nothing closes at once, and one that lives on in the tray keeps running.
 - A window still open 3 s after "close": she says so, as the app may be asking something.
+- To close, the app's name must be heard exactly, or a part or nickname of it; near misses such as "Terminal tab" close nothing. "All windows but Terminal" is not a command.
+- "Restore it" as the next window command, within a minute of minimizing, brings that window back, whatever is in front by then.
 - App not open: she says so. "Close all windows" without an app is not a command.
 - A workspace or display in these commands ("close Chrome on second workspace") is not understood, rather than ignored: the wrong window could be closed.
 - Two tasks with their own switches, both on by default: "Close apps", and "Minimize and maximize" (which includes restore).

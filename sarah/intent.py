@@ -15,7 +15,9 @@ WINDOW_VERBS = {
 }
 ALL_VERBS = VERBS | MOVE_VERBS | WINDOW_VERBS.keys()
 # ways of saying "the window in front of me"
-THIS_WINDOW = {"this", "it", "this window", "that window", "my window", "current window", "active window", "window", "this app"}
+THIS_WINDOW = {"this", "it", "this window", "that window", "my window", "current window", "active window", "window", "this app", "that app", "current app", "app"}
+# "all windows but Terminal" must never be taken for Terminal
+EXCLUDING = {"but", "except", "excluding", "without", "besides", "not", "other", "others"}
 OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
 
 
@@ -85,13 +87,15 @@ def _split_place(said: str) -> tuple[str, int | None, str | None]:
 
 def _window_action(kind: str, name: str) -> Parsed:
     """`name` is what was said after "close" and the like."""
+    if EXCLUDING & set(name.split()):
+        return Parsed("other")
     said_all = re.match(r"all\b(?: of\b)?(?: windows\b)?(?: (?:of|in|from)\b)? ?", name)
     if said_all:
         name = name[said_all.end() :]
     if name not in THIS_WINDOW:
         name = re.sub(r" windows?$", "", name)
     # "close all windows" names no app: too much to close on a guess
-    if not name or (said_all and name in THIS_WINDOW | {"windows", "these", "those", "my", "open"}):
+    if not name or (said_all and name in THIS_WINDOW | {"windows", "apps", "these", "those", "my", "open"}):
         return Parsed("other")
     return Parsed(kind, name, every=bool(said_all))
 
@@ -119,6 +123,6 @@ def parse(text: str) -> Parsed:
     if verb in MOVE_VERBS and name and (workspace or display):
         return Parsed("move", name, workspace, display)
     # with a place it is not a command: ignoring the place could close the wrong window
-    if verb in WINDOW_VERBS and not (workspace or display):
+    if verb in WINDOW_VERBS and not (workspace or display) and rest != "quit it":  # said to people too
         return _window_action(WINDOW_VERBS[verb], name)
     return Parsed("other")

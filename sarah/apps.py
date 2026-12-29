@@ -35,8 +35,10 @@ def _normalise(text: str) -> str:
     return re.sub(r"[\W_]+", " ", text.casefold()).strip()
 
 
-def match_app(spoken: str, apps: list[App], aliases: dict[str, str], cutoff: float) -> App | None:
-    """The one app meant by `spoken`, or None when unsure."""
+def match_app(
+    spoken: str, apps: list[App], aliases: dict[str, str], cutoff: float, exact: bool = False
+) -> App | None:
+    """The one app meant by `spoken`, or None when unsure. `exact` takes no near misses, only a name or part of it."""
     said = _normalise(spoken)
     trimmed = " ".join(word for word in said.split() if word not in FILLERS)
     variants = [v for v in dict.fromkeys([said, trimmed]) if v]
@@ -66,6 +68,8 @@ def match_app(spoken: str, apps: list[App], aliases: dict[str, str], cutoff: flo
         if hits:
             return hits[0] if len(hits) == 1 else None
 
+    if exact:
+        return None
     scores = sorted(
         ((max(SequenceMatcher(None, v, name).ratio() for v in variants), app) for name, app in named),
         key=lambda pair: pair[0],

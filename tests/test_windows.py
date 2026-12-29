@@ -140,7 +140,7 @@ def test_shell_reads_the_extension_and_asks_it_to_move():
         return (json.dumps({"monitors": 2, "primary": 1, "only_primary": False, "windows": [window]}),)
 
     shell = Shell(call)
-    assert shell.list() == ([Window(7, "a.desktop", 1, 0, True, 4, True)], 2, 1, False)
+    assert shell.list() == ([Window(7, "a.desktop", 1, 0, True, 4, True, None, None)], 2, 1, False)
     assert shell.move(7, 2, -1, False) is True
     assert calls == [("List", "()", ()), ("Move", "(tiib)", (7, 2, -1, False))]
 
@@ -205,7 +205,7 @@ def test_shell_acts_and_reads_the_state_of_windows():
     shell = Shell(call)
     assert shell.act(7, "close") is True and asked == [("Act", "(ts)", (7, "close"))]
     older, newer = shell.list()[0]  # an extension from before this feature does not send the state
-    assert (older.minimized, older.maximized, newer.minimized, newer.maximized) == (False, False, True, True)
+    assert (older.minimized, newer.minimized, newer.maximized) == (None, True, True)
 
 
 @pytest.mark.parametrize("action", ["close", "minimize", "maximize"])
@@ -273,9 +273,45 @@ def test_restore_this_window():
     shell = FakeShell(in_front, away)
     placer(shell).act("restore", None, "this window", False)
     assert shell.acts == [(1, "restore")]
-    shell = FakeShell(replace(in_front, maximized=False), away)  # just minimized, so no longer in front
-    placer(shell).act("restore", None, "this window", False)
-    assert shell.acts == [(2, "restore")]
+    # not one minimized long ago, unless nothing is in front
+    shell = FakeShell(replace(in_front, maximized=False), away)
+    assert placer(shell).act("restore", None, "this window", False) == "This window is not minimized or maximized"
+    shell = FakeShell(away)
+    assert placer(shell).act("restore", None, "this window", False) is None and shell.acts == [(2, "restore")]
+
+
+@pytest.mark.parametrize("app_id", [None, "term.desktop"])
+def test_restore_it_brings_back_what_was_just_minimized(app_id):
+    shell = FakeShell(win(1, focused=True), win(2, "other.desktop", maximized=True))
+    p = placer(shell)
+    p.act("minimize", app_id, "Terminal", False)
+    # the maximized window behind is in front now
+    shell.windows = [win(1, minimized=True), win(2, "other.desktop", maximized=True, focused=True)]
+    p.act("restore", None, "this window", False)
+    assert shell.acts[-1] == (1, "restore")
+
+
+@pytest.mark.parametrize("since", ["a while", "another command"])
+def test_later_on_restore_it_means_the_window_in_front(since):
+    shell = FakeShell(win(1, focused=True), win(2, "other.desktop"))
+    p = placer(shell)
+    p.act("minimize", None, "this window", False)
+    shell.windows = [win(1, minimized=True), win(2, "other.desktop", focused=True)]
+    if since == "a while":
+        shell.sleep(120)
+    else:
+        p.act("maximize", None, "this window", False)
+    shell.windows = [win(1, minimized=True), win(2, "other.desktop", maximized=True, focused=True)]
+    p.act("restore", None, "this window", False)
+    assert shell.acts[-1] == (2, "restore")
+
+
+@pytest.mark.parametrize("action", ["close", "minimize", "maximize", "restore"])
+def test_an_older_extension_is_told_apart(action):
+    shell = FakeShell(win(1, minimized=None, maximized=None))
+    with pytest.raises(WindowsUnavailable):
+        placer(shell).act(action, "term.desktop", "Terminal", False)
+    assert placer(shell).move("term.desktop", "Terminal", 2, None) is None  # moving still works
 
 
 def test_says_when_a_window_stays_open_to_ask_something():
