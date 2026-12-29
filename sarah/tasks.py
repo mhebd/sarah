@@ -14,7 +14,9 @@ class Task:
 
 OPEN_APPS = Task("open_apps", "Open apps", "Opening apps is turned off")
 MOVE_WINDOWS = Task("move_windows", "Move windows", "Moving windows is turned off")
-TASKS = (OPEN_APPS, MOVE_WINDOWS)
+CLOSE_APPS = Task("close_apps", "Close apps", "Closing apps is turned off")
+WINDOW_SIZE = Task("window_size", "Minimize and maximize", "Minimizing and maximizing is turned off")
+TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE)
 
 
 def is_on(config: Config, task: Task) -> bool:

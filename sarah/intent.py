@@ -7,6 +7,13 @@ from typing import Literal
 WAKE_NAMES = {"sarah", "sara", "serah"}
 VERBS = {"open", "launch", "start"}
 MOVE_VERBS = {"move", "send", "put"}
+WINDOW_VERBS = {
+    "close": "close", "quit": "close",
+    "minimize": "minimize", "minimise": "minimize",
+    "maximize": "maximize", "maximise": "maximize",
+    "restore": "restore",
+}
+ALL_VERBS = VERBS | MOVE_VERBS | WINDOW_VERBS.keys()
 # ways of saying "the window in front of me"
 THIS_WINDOW = {"this", "it", "this window", "that window", "my window", "current window", "active window", "window", "this app"}
 OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
@@ -14,10 +21,11 @@ OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
 
 @dataclass(frozen=True)
 class Parsed:
-    kind: Literal["open", "move", "only_wake", "other"]
+    kind: Literal["open", "move", "close", "minimize", "maximize", "restore", "only_wake", "other"]
     name: str = ""
     workspace: int | None = None  # counted from 1
     display: Literal["primary", "secondary"] | None = None
+    every: bool = False  # all windows of the app
 
 
 _CARDINALS = "one two three four five six seven eight nine ten".split()
@@ -75,13 +83,26 @@ def _split_place(said: str) -> tuple[str, int | None, str | None]:
     return (rest, workspace, display) if led else (said, None, None)
 
 
+def _window_action(kind: str, name: str) -> Parsed:
+    """`name` is what was said after "close" and the like."""
+    said_all = re.match(r"all\b(?: of\b)?(?: windows\b)?(?: (?:of|in|from)\b)? ?", name)
+    if said_all:
+        name = name[said_all.end() :]
+    if name not in THIS_WINDOW:
+        name = re.sub(r" windows?$", "", name)
+    # "close all windows" names no app: too much to close on a guess
+    if not name or (said_all and name in THIS_WINDOW | {"windows", "these", "those", "my", "open"}):
+        return Parsed("other")
+    return Parsed(kind, name, every=bool(said_all))
+
+
 def parse(text: str) -> Parsed:
     words = _words(text)
     heard_name = [i for i, word in enumerate(words) if word in WAKE_NAMES]
     if heard_name:
         # the last name that a command follows: "Sarah open Sarah Settings" has two
         start = next(
-            (i for i in reversed(heard_name) if _request(words[i + 1 :]).partition(" ")[0] in VERBS | MOVE_VERBS),
+            (i for i in reversed(heard_name) if _request(words[i + 1 :]).partition(" ")[0] in ALL_VERBS),
             heard_name[-1],
         )
         words = words[start + 1 :]
@@ -97,4 +118,7 @@ def parse(text: str) -> Parsed:
         return Parsed("open", name, workspace, display)
     if verb in MOVE_VERBS and name and (workspace or display):
         return Parsed("move", name, workspace, display)
+    # with a place it is not a command: ignoring the place could close the wrong window
+    if verb in WINDOW_VERBS and not (workspace or display):
+        return _window_action(WINDOW_VERBS[verb], name)
     return Parsed("other")

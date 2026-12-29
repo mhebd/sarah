@@ -110,3 +110,37 @@ def test_parse_keeps_names_that_only_look_like_places(text, expected):
 )
 def test_parse_natural_ways_of_saying_where(text, expected):
     assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Hey Sarah, close Chrome.", Parsed("close", "chrome")),
+        ("Sarah quit Chrome please", Parsed("close", "chrome")),
+        ("Sarah close the Chrome window", Parsed("close", "chrome")),
+        ("Sarah close Chrome windows", Parsed("close", "chrome")),  # without "all", one
+        ("Sarah close this window", Parsed("close", "this window")),
+        ("Sarah close Sarah Settings", Parsed("close", "sarah settings")),
+        ("Sarah close all Chrome windows", Parsed("close", "chrome", every=True)),
+        ("Sarah close all the windows of Chrome", Parsed("close", "chrome", every=True)),
+        ("Sarah close all of the Chrome windows", Parsed("close", "chrome", every=True)),
+        ("Sarah can you minimize terminal", Parsed("minimize", "terminal")),
+        ("Sarah minimise this window", Parsed("minimize", "this window")),
+        ("Sarah maximise the terminal", Parsed("maximize", "terminal")),
+        ("Sarah maximize it", Parsed("maximize", "it")),
+        ("Sarah restore terminal", Parsed("restore", "terminal")),
+    ],
+)
+def test_parse_window_actions(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "close", "minimize", "close all", "close all windows", "close all my windows", "close all these windows",
+        "close all open windows", "close Chrome on second workspace", "minimize this window on secondary display",
+    ],
+)
+def test_an_unclear_window_action_is_not_a_command(said):
+    assert parse(f"Sarah {said}") == Parsed("other")

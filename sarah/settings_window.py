@@ -106,7 +106,7 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.voice.set_model(Gtk.StringList.new([v.label for v in VOICES]))
         self.voice.connect("notify::selected", lambda row, _: self._save("voice_name", VOICES[row.get_selected()].key))
         self.voice.add_suffix(_button("Test", self.test_voice))
-        self.popup_on_open = _row(Adw.SwitchRow, "Popup when opening or moving", "Problems are still shown")
+        self.popup_on_open = _row(Adw.SwitchRow, "Popup after a command", "Problems are still shown")
         self.popup_on_open.connect("notify::active", lambda row, _: self._save("popup_on_open", row.get_active()))
         for row in (self.speak, self.voice, self.popup_on_open):
             voice_group.add(row)

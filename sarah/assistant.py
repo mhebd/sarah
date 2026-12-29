@@ -1,17 +1,19 @@
-"""The main loop: wait for the wake phrase, take the command, open the app."""
+"""The main loop: wait for the wake phrase, take the command, carry it out."""
 
 from typing import Literal
 
 import numpy as np
 
+from sarah.apps import SETTINGS_APP
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
 from sarah.intent import THIS_WINDOW, has_wake_name, is_settings_request, parse
-from sarah.tasks import MOVE_WINDOWS, OPEN_APPS, is_on
+from sarah.tasks import CLOSE_APPS, MOVE_WINDOWS, OPEN_APPS, WINDOW_SIZE, is_on
 from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
 # also what happens on the lock screen, where GNOME switches extensions off
-NO_EXTENSION = "I can't move windows right now. If the screen is not locked, run sarah install-service, then log out and in"
+NO_EXTENSION = "I can't control windows right now. If the screen is not locked, log out and in once"
+WINDOW_REPLIES = {"close": "Closing", "minimize": "Minimizing", "maximize": "Maximizing", "restore": "Restoring"}
 
 
 def _frames(seconds: float) -> int:
@@ -102,8 +104,10 @@ class Assistant:
             self._open(command)
         elif command.kind == "move":
             self._move(command)
+        elif command.kind in WINDOW_REPLIES:
+            self._change(command)
         else:
-            self._report("not an open command")
+            self._report("not a command")
             self._feedback.notify(f"Heard: {text}")
         self._flush()  # drop what the microphone picked up while replying
         self._finish()
@@ -149,28 +153,41 @@ class Assistant:
             self._feedback.say(problem)
 
     def _move(self, command) -> None:
-        if not is_on(self._config, MOVE_WINDOWS):
-            self._report("moving windows is off")
-            self._feedback.say(MOVE_WINDOWS.off_reply)
+        self._on_windows(
+            command, MOVE_WINDOWS, "Moving",
+            lambda app_id, name: self._windows.move(app_id, name, command.workspace, command.display),
+        )
+
+    def _change(self, command) -> None:
+        self._on_windows(
+            command, CLOSE_APPS if command.kind == "close" else WINDOW_SIZE, WINDOW_REPLIES[command.kind],
+            lambda app_id, name: self._windows.act(command.kind, app_id, name, command.every),
+        )
+
+    def _on_windows(self, command, task, reply: str, do) -> None:
+        """`do` gets the app's ID (None for the window in use) and name, and returns any problem."""
+        if not is_on(self._config, task):
+            self._report(f"{task.key} is off")
+            self._feedback.say(task.off_reply)
             return
         app_id, name = None, "this window"
         if command.name not in THIS_WINDOW:
-            app = self._find(command.name)
+            app = SETTINGS_APP if is_settings_request(command.name) else self._find(command.name)
             if app is None:
                 return
             app_id, name = app.id, app.name
         problem = NO_EXTENSION
         if self._windows:
             try:
-                problem = self._windows.move(app_id, name, command.workspace, command.display)
+                problem = do(app_id, name)
             except WindowsUnavailable:
                 pass
         if problem:
-            self._report("could not move a window")
+            self._report(f"{command.kind}: not done")
             self._feedback.say(problem)
         else:
-            self._report(f"moving {name}")
-            self._feedback.opened(f"Moving {name}")
+            self._report(f"{reply.lower()} {name}")
+            self._feedback.opened(f"{reply} {name}")
 
     def _finish(self) -> None:
         self._wake.reset()

@@ -195,6 +195,9 @@ class Windows:
     def move(self, *args):
         return self._answer("move", *args)
 
+    def act(self, *args):
+        return self._answer(*args)
+
 
 def test_opens_on_a_workspace_and_display():
     windows = Windows()
@@ -253,3 +256,51 @@ def test_move_windows_switched_off():
     assert opened.launched == [CLAUDE]
     assert opened.said == ["Opening Claude", "Moving windows is turned off"]
     assert windows.calls == []
+
+
+@pytest.mark.parametrize(
+    "said,call,reply",
+    [
+        ("close Claude", ("close", CLAUDE.id, "Claude", False), "Closing Claude"),
+        ("close all Claude windows", ("close", CLAUDE.id, "Claude", True), "Closing Claude"),
+        ("minimize Claude", ("minimize", CLAUDE.id, "Claude", False), "Minimizing Claude"),
+        ("maximize this window", ("maximize", None, "this window", False), "Maximizing this window"),
+        ("restore Claude", ("restore", CLAUDE.id, "Claude", False), "Restoring Claude"),
+        ("close Sarah Settings", ("close", "org.sarah.Settings.desktop", "SARAH Settings", False), "Closing SARAH Settings"),
+    ],
+)
+def test_window_actions(said, call, reply):
+    windows = Windows()
+    rig = command([f"Sarah {said}"], windows=windows)
+    assert windows.calls == [call] and rig.launched == []
+    assert rig.said == rig.opened == [reply]
+
+
+def test_a_window_action_problem_is_said_alone():
+    rig = command(["Sarah close Claude"], windows=Windows("Claude isn't open"))
+    assert rig.said == ["Claude isn't open"] and rig.opened == []
+
+
+def test_window_action_on_an_unknown_app_or_without_the_extension():
+    windows = Windows()
+    assert command(["Sarah close photoshop"], windows=windows).said == ["I couldn't find photoshop"]
+    assert windows.calls == []
+    assert command(["Sarah close Claude"], windows=Windows(broken=True)).said == [NO_EXTENSION]
+
+
+@pytest.mark.parametrize(
+    "key,said,reply",
+    [
+        ("close_apps", "close Claude", "Closing apps is turned off"),
+        ("window_size", "minimize Claude", "Minimizing and maximizing is turned off"),
+        ("window_size", "maximize Claude", "Minimizing and maximizing is turned off"),
+        ("window_size", "restore Claude", "Minimizing and maximizing is turned off"),
+    ],
+)
+def test_window_actions_switched_off(key, said, reply):
+    windows = Windows()
+    off = Config(tasks={key: False})
+    assert command([f"Sarah {said}"], windows=windows, config=off).said == [reply] and windows.calls == []
+    other = {"close_apps": "minimize Claude", "window_size": "close Claude"}[key]
+    command([f"Sarah {other}"], windows=windows, config=off)
+    assert len(windows.calls) == 1  # each switch is for its own commands only

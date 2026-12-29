@@ -1,6 +1,6 @@
-"""Move windows between workspaces and displays, through SARAH's GNOME extension.
+"""Move, close and resize windows, through SARAH's GNOME extension.
 
-Only app IDs and positions are read, never window titles.
+Only app IDs, positions and states are read, never window titles.
 """
 
 import json
@@ -13,6 +13,7 @@ INTERFACE = "io.github.mhebd.SarahWindows"
 NEW_WINDOW_S = 15.0  # a slow app, opening for the first time
 REUSE_S = 3.0  # an open app that has made no new window by now is not going to
 STEP_S = 0.2
+CLOSE_S = 3.0  # a window still there after this is probably asking about unsaved work
 
 
 class WindowsUnavailable(Exception):
@@ -28,6 +29,8 @@ class Window:
     focused: bool
     last_used: int
     ready: bool = True  # drawn; a move made before that is forgotten
+    minimized: bool = False
+    maximized: bool = False
 
 
 def _call(method: str, signature: str, args: tuple):
@@ -53,7 +56,9 @@ class Shell:
         try:
             data = json.loads(reply[0])
             windows = [
-                Window(w["id"], w["app"], w["workspace"], w["monitor"], w["focused"], w["used"], w["ready"])
+                Window(w["id"], w["app"], w["workspace"], w["monitor"], w["focused"], w["used"], w["ready"],
+                       # not sent by the extension of 0.2.0, which stays loaded until the next login
+                       w.get("minimized", False), w.get("maximized", False))
                 for w in data["windows"]
             ]
             return windows, int(data["monitors"]), int(data["primary"]), bool(data["only_primary"])
@@ -63,6 +68,10 @@ class Shell:
     def move(self, window_id: int, workspace: int, monitor: int, follow: bool) -> bool:
         """-1 leaves the workspace or display as it is."""
         return bool(self._call("Move", "(tiib)", (window_id, workspace, monitor, follow))[0])
+
+    def act(self, window_id: int, action: str) -> bool:
+        """`action` is close, minimize, maximize or restore. False if the window does not allow it."""
+        return bool(self._call("Act", "(ts)", (window_id, action))[0])
 
 
 NO_DISPLAY = "There is no second display"
@@ -146,3 +155,51 @@ class Placer:
         if not matches:
             return "There is no window to move" if app_id is None else f"{name} isn't open"
         return self._send(_latest(matches), name, workspace, display, False)
+
+    def act(self, action: str, app_id: str | None, name: str, every: bool) -> str | None:
+        """Close, minimize, maximize or restore the app's last used window, or every one of them.
+
+        With no app it is the window in use.
+        """
+        windows = [w for w in self._shell.list()[0] if w.ready]
+        if app_id is not None:
+            mine = [w for w in windows if w.app_id == app_id]
+            if not mine:
+                return f"{name} isn't open"
+        else:
+            mine = [w for w in windows if w.focused]
+            if action == "restore" and not any(w.maximized for w in mine):
+                mine = [w for w in windows if w.minimized]  # "minimize this window", then "restore it"
+            if not mine:
+                return f"There is no window to {action}"
+
+        shown = [w for w in mine if not w.minimized]
+        hidden = [w for w in mine if w.minimized]
+        if action == "minimize":
+            fitting, otherwise = shown, "already minimized"
+        elif action == "maximize":
+            fitting, otherwise = shown or hidden, "already maximized"
+        elif action == "restore":
+            fitting, otherwise = hidden or [w for w in shown if w.maximized], "not minimized or maximized"
+        else:
+            fitting, otherwise = mine, ""
+        chosen = fitting if every or not fitting else [_latest(fitting)]
+        if action == "maximize":
+            chosen = [w for w in chosen if w.minimized or not w.maximized]
+        if not chosen:
+            return f"{name[:1].upper()}{name[1:]} is {otherwise}"
+
+        refused = {w.id for w in chosen if not self._shell.act(w.id, action)}
+        if action == "close":
+            left = self._wait_until_closed({w.id for w in chosen})
+            if left - refused:
+                return f"{name[:1].upper()}{name[1:]} is still open. It may be asking you something"
+            refused = left  # one that had gone by itself was not a refusal
+        return f"I couldn't {action} {name}" if refused else None
+
+    def _wait_until_closed(self, ids: set[int]) -> set[int]:
+        """Those still open after a while."""
+        started = self._clock()
+        while (left := ids & {w.id for w in self._shell.list()[0]}) and self._clock() - started < CLOSE_S:
+            self._sleep(STEP_S)
+        return left

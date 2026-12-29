@@ -6,8 +6,8 @@ import pytest
 from sarah.windows import Placer, Shell, Window, WindowsUnavailable
 
 
-def win(id, app="term.desktop", workspace=0, monitor=0, focused=False, used=0, ready=True):
-    return Window(id, app, workspace, monitor, focused, used, ready)
+def win(id, app="term.desktop", workspace=0, monitor=0, focused=False, used=0, ready=True, **state):
+    return Window(id, app, workspace, monitor, focused, used, ready, **state)
 
 
 class FakeShell:
@@ -17,6 +17,7 @@ class FakeShell:
         self.windows, self.monitors, self.appears = list(windows), monitors, appears
         self.draws, self.drops, self.only_primary = draws, drops, only_primary
         self.moves, self.now = [], 0.0
+        self.acts, self.refuses, self.asks = [], (), ()  # windows that say no, and that ask before closing
 
     def list(self):
         if self.appears and self.now >= self.appears[0]:
@@ -33,6 +34,14 @@ class FakeShell:
             self.drops -= 1
         elif monitor >= 0:
             self.windows = [replace(w, monitor=monitor) if w.id == id else w for w in self.windows]
+        return True
+
+    def act(self, id, action):
+        self.acts.append((id, action))
+        if id in self.refuses:
+            return False
+        if action == "close" and id not in self.asks:
+            self.windows = [w for w in self.windows if w.id != id]
         return True
 
     def sleep(self, seconds):
@@ -180,3 +189,105 @@ def test_move_prefers_the_window_in_front_of_you():
     shell = FakeShell(win(1, used=5, focused=True), win(2, used=50))
     placer(shell).move("term.desktop", "Terminal", 2, None)
     assert shell.moves[0][0] == 1
+
+
+def test_shell_acts_and_reads_the_state_of_windows():
+    asked = []
+
+    def call(method, signature, args):
+        asked.append((method, signature, args))
+        if method == "Act":
+            return (True,)
+        window = {"id": 7, "app": "a.desktop", "workspace": 1, "monitor": 0, "focused": True, "used": 4, "ready": True}
+        full = window | {"id": 8, "minimized": True, "maximized": True}
+        return (json.dumps({"monitors": 1, "primary": 0, "only_primary": False, "windows": [window, full]}),)
+
+    shell = Shell(call)
+    assert shell.act(7, "close") is True and asked == [("Act", "(ts)", (7, "close"))]
+    older, newer = shell.list()[0]  # an extension from before this feature does not send the state
+    assert (older.minimized, older.maximized, newer.minimized, newer.maximized) == (False, False, True, True)
+
+
+@pytest.mark.parametrize("action", ["close", "minimize", "maximize"])
+def test_acts_on_the_last_used_window_of_that_app_only(action):
+    shell = FakeShell(win(1, used=5), win(2, used=8), win(3, "other.desktop", used=99, focused=True))
+    assert placer(shell).act(action, "term.desktop", "Terminal", False) is None
+    assert shell.acts == [(2, action)]
+
+
+def test_acts_on_every_window_of_that_app_when_asked():
+    shell = FakeShell(win(1), win(2), win(3, "other.desktop", focused=True))
+    assert placer(shell).act("close", "term.desktop", "Terminal", True) is None
+    assert sorted(shell.acts) == [(1, "close"), (2, "close")] and [w.id for w in shell.windows] == [3]
+
+
+@pytest.mark.parametrize("action", ["close", "minimize", "maximize"])
+def test_acts_on_the_window_in_use(action):
+    shell = FakeShell(win(1, used=99), win(2, "other.desktop", focused=True))
+    assert placer(shell).act(action, None, "this window", False) is None
+    assert shell.acts == [(2, action)]
+
+
+@pytest.mark.parametrize("action", ["close", "minimize", "maximize", "restore"])
+def test_nothing_to_act_on(action):
+    shell = FakeShell(win(1, "other.desktop"))
+    assert placer(shell).act(action, "term.desktop", "Terminal", False) == "Terminal isn't open"
+    assert placer(shell).act(action, None, "this window", False) == f"There is no window to {action}"
+    assert shell.acts == []
+
+
+def test_minimize_passes_over_windows_already_minimized():
+    shell = FakeShell(win(1, used=1), win(2, used=9, minimized=True))
+    assert placer(shell).act("minimize", "term.desktop", "Terminal", False) is None
+    assert shell.acts == [(1, "minimize")]
+
+
+@pytest.mark.parametrize(
+    "action,state,said",
+    [
+        ("minimize", {"minimized": True}, "Terminal is already minimized"),
+        ("maximize", {"maximized": True}, "Terminal is already maximized"),
+        ("restore", {}, "Terminal is not minimized or maximized"),
+    ],
+)
+def test_says_when_there_is_nothing_to_change(action, state, said):
+    shell = FakeShell(win(1, **state))
+    assert placer(shell).act(action, "term.desktop", "Terminal", False) == said
+    assert shell.acts == []
+
+
+def test_maximize_brings_back_a_minimized_window():
+    shell = FakeShell(win(1, minimized=True, maximized=True))
+    assert placer(shell).act("maximize", "term.desktop", "Terminal", False) is None
+    assert shell.acts == [(1, "maximize")]
+
+
+def test_restore_prefers_a_minimized_window():
+    shell = FakeShell(win(1, minimized=True, used=1), win(2, maximized=True, used=9, focused=True))
+    assert placer(shell).act("restore", "term.desktop", "Terminal", False) is None
+    assert shell.acts == [(1, "restore")]
+
+
+def test_restore_this_window():
+    in_front, away = win(1, maximized=True, focused=True), win(2, "other.desktop", minimized=True, used=9)
+    shell = FakeShell(in_front, away)
+    placer(shell).act("restore", None, "this window", False)
+    assert shell.acts == [(1, "restore")]
+    shell = FakeShell(replace(in_front, maximized=False), away)  # just minimized, so no longer in front
+    placer(shell).act("restore", None, "this window", False)
+    assert shell.acts == [(2, "restore")]
+
+
+def test_says_when_a_window_stays_open_to_ask_something():
+    shell = FakeShell(win(1), win(2))
+    shell.asks = (2,)
+    problem = placer(shell).act("close", "term.desktop", "Terminal", True)
+    assert problem == "Terminal is still open. It may be asking you something"
+    assert 3 <= shell.now < 4 and [w.id for w in shell.windows] == [2]
+
+
+@pytest.mark.parametrize("action", ["close", "minimize", "maximize"])
+def test_says_when_a_window_refuses(action):
+    shell = FakeShell(win(1))
+    shell.refuses = shell.asks = (1,)
+    assert placer(shell).act(action, "term.desktop", "Terminal", False) == f"I couldn't {action} Terminal"
