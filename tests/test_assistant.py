@@ -5,12 +5,17 @@ from sarah.apps import App
 from sarah.assistant import NO_EXTENSION, Assistant
 from sarah.audio import FRAME
 from sarah.config import Config
+from sarah.replies import in_language
 from sarah.windows import WindowsUnavailable
 
 CLAUDE = App("com.anthropic.Claude.desktop", "Claude")
 QUIET = np.zeros(FRAME, dtype=np.int16)
 TALK = np.full(FRAME, 100, dtype=np.int16)
 WAKE = np.full(FRAME, 7, dtype=np.int16)  # the frame on which the fake detector fires
+
+
+def translated(message):
+    assert in_language("bn", message) != message, f"no Bangla for: {message}"
 
 
 class Rig:
@@ -29,11 +34,19 @@ class Rig:
                 rig.resets += 1
 
         class Feedback:
-            say = self.said.append
-            notify = self.popups.append
+            @staticmethod
+            def say(message):
+                translated(message)
+                rig.said.append(message)
+
+            @staticmethod
+            def notify(message):
+                translated(message)
+                rig.popups.append(message)
 
             @staticmethod
             def opened(message):
+                translated(message)
                 rig.said.append(message)
                 rig.opened.append(message)
 

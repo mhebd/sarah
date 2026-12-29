@@ -1,4 +1,5 @@
 import hashlib
+from dataclasses import replace
 
 import pytest
 
@@ -33,10 +34,10 @@ def fetcher(contents=None):
 
 
 def test_catalogue_has_four_male_and_three_female_voices():
-    labels = [voice.label for voice in VOICES]
+    labels = [voice.label for voice in VOICES if voice.language == "en"]
     assert sum("(male" in label for label in labels) == 4
     assert sum("(female" in label for label in labels) == 3
-    assert len({voice.key for voice in VOICES}) == 7
+    assert len({voice.key for voice in VOICES}) == len(VOICES)
     assert get_voice(DEFAULT_VOICE).key == "john" == get_voice("nobody").key
     for voice in VOICES:
         assert len(voice.model.digest) == 64 and voice.config.digest.startswith("git:")
@@ -78,3 +79,17 @@ def test_half_downloaded_file_is_fetched_again(tmp_path):
     calls, fetch = fetcher()
     download_voices(tmp_path, fetch, say=lambda m: None, voices=(TINY,))
     assert len(calls) == 1 and is_installed(TINY, tmp_path)
+
+
+def test_four_bangla_voices_share_one_model():
+    bangla = [voice for voice in VOICES if voice.language == "bn"]
+    assert [voice.speaker for voice in bangla] == [0, 2, 4, 12]
+    assert ["(male" in voice.label for voice in bangla] == [True, True, True, False]
+    assert len({voice.model for voice in bangla}) == 1 and bangla[0].model.name == "bn_BD-google-medium.onnx"
+    assert all(voice.speaker is None for voice in VOICES if voice.language == "en")
+
+
+def test_a_shared_model_is_downloaded_once(tmp_path):
+    calls, fetch = fetcher()
+    download_voices(tmp_path, fetch, say=lambda m: None, voices=(TINY, replace(TINY, key="tiny2", speaker=1)))
+    assert len(calls) == 2

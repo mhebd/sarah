@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 
+from sarah.replies import in_language
 from sarah.windows import Placer, Shell, Window, WindowsUnavailable
 
 
@@ -48,8 +49,25 @@ class FakeShell:
         self.now += seconds
 
 
+class Checked(Placer):
+    """Every problem it reports must have a translation."""
+
+    def place_new(self, *args):
+        return self._translated(super().place_new(*args))
+
+    def move(self, *args):
+        return self._translated(super().move(*args))
+
+    def act(self, *args):
+        return self._translated(super().act(*args))
+
+    def _translated(self, problem):
+        assert problem is None or in_language("bn", problem) != problem, f"no Bangla for: {problem}"
+        return problem
+
+
 def placer(shell):
-    return Placer(shell, sleep=shell.sleep, clock=lambda: shell.now)
+    return Checked(shell, sleep=shell.sleep, clock=lambda: shell.now)
 
 
 def test_waits_for_the_new_window_and_takes_you_there():

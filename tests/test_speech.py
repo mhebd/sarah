@@ -74,3 +74,15 @@ def test_speaker_closes_the_output_when_playing_fails(tmp_path):
 def test_no_sound_at_all_counts_as_failure(tmp_path):
     speaker, outputs, _ = rig(tmp_path, [])
     assert speaker.say("hello") is False and outputs == []
+
+
+def test_a_voice_that_shares_a_model_speaks_as_its_own_speaker(tmp_path):
+    asked = []
+
+    def synthesize(text, settings):
+        asked.append((text, settings.speaker_id))
+        return [chunk(b"ab")]
+
+    install(tmp_path, "bangla4")
+    speaker = Speaker("bangla4", tmp_path, load=lambda path: SimpleNamespace(synthesize=synthesize), output=Output)
+    assert speaker.say("খুলছি") is True and asked == [("খুলছি", 12)]

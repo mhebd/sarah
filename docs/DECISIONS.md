@@ -1,6 +1,6 @@
 # Decisions
 
-Dated 2026-12-27; 24 and 25, 2026-12-28; from 26 on, 2026-12-29.
+Dated 2026-12-27; 24 and 25, 2026-12-28; 26 to 28, 2026-12-29; from 29 on, 2026-12-30.
 
 | # | Chosen | Rejected | Why | Who |
 |---|---|---|---|---|
@@ -32,3 +32,5 @@ Dated 2026-12-27; 24 and 25, 2026-12-28; from 26 on, 2026-12-29.
 | 26 | "Close Chrome" closes one window, the last used; "close all Chrome windows" closes them all | Closing all of them at once | A misheard command does less harm; the same rule as for moving | Assistant, in approved design |
 | 27 | Close by asking, as clicking X | Ending the process | Apps can still ask about unsaved work | Assistant, in approved design |
 | 28 | A source folder's extension wins over a packaged one | The packaged one always winning | SARAH is developed from the source folder with the package still installed | Owner asked to run from the project; assistant chose the method |
+| 29 | Bangla replies with four speakers of Piper's `bn_BD-google-medium` | `espeak-ng`'s built-in Bangla | Natural, offline, same engine | Owner chose the four by ear |
+| 30 | The language follows the chosen voice, and replies are translated in one place | A separate language setting; translating where each reply is written | One choice for the owner; nothing else in the code changes | Assistant |

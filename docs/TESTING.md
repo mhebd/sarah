@@ -53,7 +53,7 @@ None published. Record your own checks here:
 
 1. Open "SARAH Settings" from the app menu.
 2. Change each control, close the window, open it again: the values are kept.
-3. Press Test with each of the seven voices: each sounds right for its male or female label.
+3. Press Test with each voice: each sounds right for its male or female label, and the four Bangla ones speak Bangla.
 4. Change a setting six times in a row: SARAH is still listening.
 5. Retrain your voice from the window.
 6. Say "Sarah, open SARAH Settings".

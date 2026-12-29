@@ -12,13 +12,13 @@ from gi.repository import Adw, GLib, Gtk
 from sarah import service as sarah_service
 from sarah.config import ConfigError
 from sarah.settings_model import Debouncer, SettingsModel, offset_for, position_for
+from sarah.replies import TEST_SENTENCES
 from sarah.speech import Speaker
 from sarah.tasks import TASKS
 from sarah.trainer import Retraining
 from sarah.voices import VOICES, get_voice
 
 RESTART_DELAY_MS = 1000
-TEST_SENTENCE = "Hello, this is how I will sound."
 APPLICATION_ID = "org.sarah.Settings"
 
 
@@ -352,12 +352,13 @@ class SettingsWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def test_voice(self) -> None:
-        speaker = self._make_speaker(VOICES[self.voice.get_selected()].key)
+        voice = VOICES[self.voice.get_selected()]
+        speaker = self._make_speaker(voice.key)
 
         def work():
             if not speaker.load():
                 return "That voice is not ready. Run: python -m sarah setup"
-            return "" if speaker.say(TEST_SENTENCE) else "The voice could not be played."
+            return "" if speaker.say(TEST_SENTENCES[voice.language]) else "The voice could not be played."
 
         def done(problem, error):
             if not self._closing and (problem or error):

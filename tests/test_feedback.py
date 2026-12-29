@@ -74,3 +74,20 @@ def test_other_popups_stay_with_the_opening_popup_off():
     feedback.say("I couldn't find photoshop")
     feedback.notify("Heard: what time is it")
     assert [argv[0] for argv in calls] == ["notify-send", "notify-send"]
+
+
+def test_bangla_replies_are_shown_and_spoken():
+    calls, run = recorder()
+    spoken = []
+    feedback = Feedback(True, run=run, speak=lambda m: spoken.append(m) or True, language="bn")
+    feedback.opened("Opening Google Chrome")
+    feedback.say("Terminal isn't open")
+    feedback.notify("Heard: what time is it")
+    assert spoken == ["Google Chrome খুলছি", "Terminal খোলা নেই"]
+    assert [argv[-1] for argv in calls] == [*spoken, "শুনেছি: what time is it"]
+
+
+def test_the_built_in_voice_is_told_the_language():
+    calls, run = recorder()
+    Feedback(True, run=run, language="bn").say("Opening Claude")
+    assert calls[1] == ["spd-say", "--wait", "--language", "bn", "--", "Claude খুলছি"]

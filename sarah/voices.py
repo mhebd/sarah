@@ -32,6 +32,8 @@ class Voice:
     label: str
     model: VoiceFile
     config: VoiceFile
+    language: str = "en"  # SARAH replies in it
+    speaker: int | None = None  # in a model that holds several
 
 
 def _voice(key, label, locale, name, size, sha256, config_size, config_sha1) -> Voice:
@@ -41,6 +43,13 @@ def _voice(key, label, locale, name, size, sha256, config_size, config_sha1) -> 
         VoiceFile(stem, size, sha256),
         VoiceFile(f"{stem}.json", config_size, f"git:{config_sha1}"),
     )
+
+
+_BANGLA_STEM = "bn/bn_BD/google/medium/bn_BD-google-medium.onnx"
+_BANGLA_FILES = (
+    VoiceFile(_BANGLA_STEM, 76782515, "825dd8c2315957e0287a14b9744eca1852a688bc369ae33cf8d005b28d9e4ab1"),
+    VoiceFile(f"{_BANGLA_STEM}.json", 6556, "git:c3106c5a937ddeb9ddb244b1e5787617bddda4eb"),
+)
 
 
 VOICES = (
@@ -65,6 +74,10 @@ VOICES = (
     _voice("cori", "Cori (female, UK)", "en_GB", "cori", 63221984,
            "2e0a55e140de672aa19b182602b407607bd2e6c35fc6020c0b1516053c02e995",
            6354, "a47e8f7e69350ede18e714dd08c4c96d769b81cf"),
+    Voice("bangla1", "Bangla 1 (male)", *_BANGLA_FILES, "bn", 0),
+    Voice("bangla2", "Bangla 2 (male)", *_BANGLA_FILES, "bn", 2),
+    Voice("bangla3", "Bangla 3 (male)", *_BANGLA_FILES, "bn", 4),
+    Voice("bangla4", "Bangla 4 (female)", *_BANGLA_FILES, "bn", 12),
 )
 
 

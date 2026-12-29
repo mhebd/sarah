@@ -52,6 +52,8 @@ Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or 
 
 Spoken replies use [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0-or-later) with seven voices from `rhasspy/piper-voices`: Joe, John, Norman, Bryce, Kristin and Linda are public domain or CC0. **Cori** is Cori Samuel's LibriVox recordings, from NVIDIA's Hi-Fi TTS dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+There are also four **Bangla** voices (three male, one female). With one of them chosen, SARAH's replies and popups are in Bangla; commands are still spoken in English, and app names are said as they are written. They come from one Piper model trained on [Google's Bengali recordings](https://www.openslr.org/37/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and on [CMU INDIC](http://festvox.org/cmu_indic/index.html). After upgrading, run `python -m sarah setup` once to download them (77 MB).
+
 ## Target system
 
 Linux with GNOME on Wayland (Ubuntu 24.04 family), Python 3.12, a microphone. No graphics card needed.

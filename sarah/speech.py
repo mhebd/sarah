@@ -41,7 +41,7 @@ class Speaker:
         stream = None
         try:
             try:
-                for chunk in self._voice.synthesize(text):
+                for chunk in self._synthesize(text):
                     if stream is None:
                         stream = self._output(chunk.sample_rate)
                         stream.start()
@@ -53,3 +53,10 @@ class Speaker:
         except Exception:  # a broken voice or sound device must not stop SARAH
             return False
         return stream is not None
+
+    def _synthesize(self, text: str):
+        if self._info.speaker is None:
+            return self._voice.synthesize(text)
+        from piper_tts.config import SynthesisConfig
+
+        return self._voice.synthesize(text, SynthesisConfig(speaker_id=self._info.speaker))

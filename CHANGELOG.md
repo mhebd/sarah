@@ -23,3 +23,4 @@
 - 0.2.0: open apps on a chosen workspace or display, and move open windows (needs SARAH's GNOME extension).
 - Unreleased: close, minimize, maximize and restore windows by voice, each with a switch in Settings (run `install-service` again, then log out and in, for the new extension).
 - SARAH Settings has the tray icon as its app icon.
+- Four Bangla voices; with one of them SARAH replies in Bangla (run `setup` once to download them).

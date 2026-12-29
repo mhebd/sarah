@@ -4,7 +4,7 @@ SARAH is an offline voice assistant that opens desktop apps on Linux. Read the [
 
 ## Scope
 
-SARAH opens and closes apps, and moves, minimizes, maximizes and restores their windows. Do not add switching, typing, chat, web search, a window UI or other languages without the user's approval. Work from the [build plan](docs/plans/2026-12-27-sarah-mvp-plan.md), task by task.
+SARAH opens and closes apps, and moves, minimizes, maximizes and restores their windows. Do not add switching, typing, chat, web search, a window UI or other languages (beyond replies in Bangla) without the user's approval. A new reply needs its Bangla in `sarah/replies.py`; the tests check this. Work from the [build plan](docs/plans/2026-12-27-sarah-mvp-plan.md), task by task.
 
 ## Layout
 

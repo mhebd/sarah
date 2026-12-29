@@ -93,7 +93,8 @@ The window is a separate program; SARAH does not need it to run. It writes `~/.c
 | `settings_model.py` | what the window shows and saves; the restart delay |
 | `service.py` | the login service, menu entry, listening lock and ready marker |
 | `trainer.py` | retraining that keeps the old voice until the new one is accepted |
-| `voices.py`, `speech.py` | the seven Piper voices: download once, speak from memory |
+| `voices.py`, `speech.py` | the Piper voices, seven English and four Bangla (one shared model): download once, speak from memory |
+| `replies.py` | the Bangla for every reply; the rest of the code writes replies in English, and `feedback.py` translates |
 | `tasks.py` | what can be switched on and off |
 
 Each deliberate start or restart first clears systemd's start limit, which would otherwise refuse a sixth start within five minutes.

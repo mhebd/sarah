@@ -23,7 +23,7 @@ from sarah.service import LOCK_PATH, install, install_menu_entry, listening_lock
 from sarah.speech import Speaker
 from sarah.stt import HINT, Transcriber
 from sarah.tray import Tray
-from sarah.voices import VoiceDownloadError, download_voices
+from sarah.voices import VoiceDownloadError, download_voices, get_voice
 from sarah.wake import PHRASES, Embedder, Voiceprint, VoiceprintError, WakeDetector
 from sarah.windows import Placer
 
@@ -126,7 +126,8 @@ def listen(explain: bool) -> int:
     listener = Listener(tray, config.hide_mic_icon)
     assistant = Assistant(
         wake, SpeechDetector(), transcriber.transcribe, find_app, launch,
-        Feedback(config.voice, speak=speaker.say, popup_on_open=config.popup_on_open),
+        Feedback(config.voice, speak=speaker.say, popup_on_open=config.popup_on_open,
+                 language=get_voice(config.voice_name).language),
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
         open_settings=lambda: launch(SETTINGS_APP), windows=Placer(),

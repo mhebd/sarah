@@ -205,6 +205,9 @@ def test_test_button_speaks_with_the_chosen_voice(tmp_path):
     rig = Rig(tmp_path, 'voice_name = "linda"\n')
     rig.window.test_voice()
     assert Speaker.spoken == [("linda", "Hello, this is how I will sound.")]
+    rig.window.voice.set_selected([v.key for v in VOICES].index("bangla1"))
+    rig.window.test_voice()
+    assert Speaker.spoken.pop() == ("bangla1", "হ্যালো, আমার কণ্ঠ এমন শোনাবে।")
     Speaker.available = False
     rig.window.test_voice()
     assert "python -m sarah setup" in rig.window.last_message and len(Speaker.spoken) == 1

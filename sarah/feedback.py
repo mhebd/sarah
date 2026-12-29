@@ -2,16 +2,19 @@
 
 import subprocess
 
+from sarah.replies import in_language
+
 
 class Feedback:
-    def __init__(self, voice: bool, run=subprocess.run, speak=None, popup_on_open: bool = True):
+    def __init__(self, voice: bool, run=subprocess.run, speak=None, popup_on_open: bool = True, language: str = "en"):
+        self._language = language
         self._popup_on_open = popup_on_open
         self._voice = voice
         self._speak = speak  # the natural voice; returns False if it cannot
         self._run = run
 
     def notify(self, message: str) -> None:
-        self._call(["notify-send", "--app-name=SARAH", "--", "SARAH", message])
+        self._call(["notify-send", "--app-name=SARAH", "--", "SARAH", in_language(self._language, message)])
 
     def say(self, message: str) -> None:
         self.notify(message)
@@ -24,8 +27,10 @@ class Feedback:
         self._voiced(message)
 
     def _voiced(self, message: str) -> None:
+        message = in_language(self._language, message)
         if self._voice and not (self._speak and self._speak(message)):
-            self._call(["spd-say", "--wait", "--", message])
+            language = [] if self._language == "en" else ["--language", self._language]
+            self._call(["spd-say", "--wait", *language, "--", message])
 
     def _call(self, argv: list[str]) -> None:
         try:

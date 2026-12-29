@@ -6,7 +6,7 @@ Opening apps means reaching for the keyboard or mouse. SARAH lets you ask for th
 
 ## User
 
-One person at their own PC, speaking English to a Linux desktop.
+One person at their own PC, speaking English to a Linux desktop. Replies can be in English or Bangla.
 
 ## User stories
 
