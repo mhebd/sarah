@@ -46,6 +46,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/desktop.py` | brightness, dark mode, do not disturb, screenshot, lock | `gi` (Gio), the desktop portal |
 | `sarah/timers.py` | timers, kept as end times in a file | standard library |
 | `sarah/facts.py` | time, date, battery | `gi` (Gio), UPower |
+| `sarah/battery.py` | reads the battery and decides when to warn that it is low | `gi` (Gio), UPower |
 | `sarah/status.py` | how full the disk and memory are, and the computer's status in one reply | standard library (`/proc/meminfo`), facts |
 | `sarah/folders.py` | your own folders | `gi` (GLib), `gio open` |
 | `sarah/numbers.py` | spoken numbers and times of day | standard library |

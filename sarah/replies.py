@@ -170,6 +170,8 @@ _WORKED_OUT = [
     (r"It's (\d{1,2}):(\d\d) (AM|PM)", _time),
     (rf"It's ({'|'.join(_DAYS)}), (\d{{1,2}}) ({'|'.join(_MONTHS)})", _date),
     _BATTERY,
+    (r"The battery is at (\d+) percent\. Plug in the charger",
+     lambda m: f"ব্যাটারি {_digits(m[1])} শতাংশে নেমে গেছে। চার্জার লাগান"),
     (rf"Timer set for {_DURATION}", lambda m: f"{_duration(m[1], of=True)} টাইমার চালু করলাম"),
     (rf"{_DURATION} left", lambda m: f"আর {_duration(m[1])} বাকি"),
     (rf"Your {_DURATION} timer is done", lambda m: f"আপনার {_duration(m[1], of=True)} টাইমার শেষ হয়েছে"),

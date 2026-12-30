@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import sarah
-from sarah import desktop, facts, media, notes, reminders, sound, sums
+from sarah import battery, desktop, facts, media, notes, reminders, sound, sums
 from sarah.assistant import NO_EXTENSION
 from sarah.replies import in_language
 from sarah.tasks import TASKS
@@ -101,6 +101,7 @@ def bangla_only(reply):
         ("It's Wednesday, 30 December", "আজ বুধবার, ৩০ ডিসেম্বর"),
         ("It's Friday, 1 January", "আজ শুক্রবার, ১ জানুয়ারি"),
         ("The battery is at 80 percent", "ব্যাটারিতে ৮০ শতাংশ চার্জ আছে"),
+        ("The battery is at 20 percent. Plug in the charger", "ব্যাটারি ২০ শতাংশে নেমে গেছে। চার্জার লাগান"),
         ("The battery is at 8 percent and charging", "ব্যাটারিতে ৮ শতাংশ চার্জ আছে, এখন চার্জ হচ্ছে"),
         ("Timer set for 10 minutes", "১০ মিনিটের টাইমার চালু করলাম"),
         ("Timer set for 1 hour", "১ ঘণ্টার টাইমার চালু করলাম"),
@@ -204,6 +205,11 @@ def test_every_time_date_and_battery_reply_is_translated():
         bangla_only(facts.battery(call).reply)
 
 
+def test_every_battery_warning_is_translated():
+    for level in range(21):
+        bangla_only(battery.BatteryWarning(lambda: (level, 2)).due())
+
+
 def test_every_timer_reply_is_translated(tmp_path):
     now = [1000.0]
     timers = Timers(tmp_path / "timers.json", lambda: now[0])
@@ -229,7 +235,7 @@ FILLED = {
     "otherwise": ["already minimized", "already maximized", "not minimized or maximized"],
     "where": ["workspace 2", "the next workspace", "the previous workspace"],
     "'on' if on else 'off'": ["on", "off"],
-    "level": ["40"], "round(device['Percentage'])": ["62"], "charging": ["", " and charging"],
+    "level": ["40"], "round(found['Percentage'])": ["62"], "charging": ["", " and charging"],
     "_words(seconds)": ["10 minutes"], "_words(math.ceil(end - now))": ["1 hour 5 minutes"],
     "now.hour % 12 or 12": ["9"], "now.minute": ["05"], "'AM' if now.hour < 12 else 'PM'": ["AM", "PM"],
     "DAYS[today.weekday()]": ["Monday"], "today.day": ["5"], "MONTHS[today.month - 1]": ["January"],

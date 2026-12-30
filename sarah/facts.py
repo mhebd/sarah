@@ -25,15 +25,20 @@ def date_today(clock=datetime.now) -> Outcome:
     return Outcome(True, f"It's {DAYS[today.weekday()]}, {today.day} {MONTHS[today.month - 1]}")
 
 
+def device(call=dbus_call, **limit) -> dict:
+    """What UPower knows about the batteries, taken together. Raises on any failure."""
+    return call(
+        UPOWER, DISPLAY_DEVICE, "org.freedesktop.DBus.Properties", "GetAll", "(s)",
+        (f"{UPOWER}.Device",), system=True, **limit,
+    )[0]
+
+
 def battery(call=dbus_call) -> Outcome:
     try:
-        device = call(
-            UPOWER, DISPLAY_DEVICE, "org.freedesktop.DBus.Properties", "GetAll", "(s)",
-            (f"{UPOWER}.Device",), system=True,
-        )[0]
-        if not device["IsPresent"] or device["Type"] != BATTERY:
+        found = device(call)
+        if not found["IsPresent"] or found["Type"] != BATTERY:
             return NO_BATTERY
-        charging = " and charging" if device["State"] == CHARGING else ""
-        return Outcome(True, f"The battery is at {round(device['Percentage'])} percent{charging}")
+        charging = " and charging" if found["State"] == CHARGING else ""
+        return Outcome(True, f"The battery is at {round(found['Percentage'])} percent{charging}")
     except Exception:  # no UPower, or an answer without these
         return Outcome(False, "I couldn't read the battery")
