@@ -61,6 +61,9 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "take a screenshot" | saves it in Pictures; the desktop asks permission the first time (see below) |
 | "lock the screen" | locks it |
 | "what time is it", "what's the date", "battery" | tells you |
+| "how much space is left", "disk space", "storage" | the free space on the disk that holds your home folder, and that it is nearly full if under 10 percent is |
+| "how much memory is used", "how much RAM is free", "memory usage" | the memory used and free; what caches hold counts as free |
+| "computer status", "PC status", "how is my computer" | the disk, the memory and the battery, if there is one, in one reply |
 | "set a timer for 10 minutes", "how much time is left", "cancel the timer" | a popup, a sound and a reply when it ends |
 | "what is 15 percent of 2400", "12 times 8", "square root of 144" | the answer; also plus, minus, divided by and "5 squared" |
 | "take a note buy milk and eggs" | adds a line with the date and time to `SARAH notes.md` in your Documents folder; also "make a note", "note down", "write down" |
@@ -79,7 +82,7 @@ gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
   --method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot "''"
 ```
 
-The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Time, battery, timers and sums" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
+The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Time, battery, timers, sums and computer status" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
 
 ## Routines
 

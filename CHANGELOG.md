@@ -45,3 +45,4 @@
 - Routines: a phrase of your own, such as "start work", runs up to 10 commands you chose in SARAH Settings, and waits at most 30 seconds in all for windows.
 - A list of websites and of routines in SARAH Settings.
 - A reminder whose "to" was written as "2" after the time ("at 5-2 call") no longer keeps the 2 in its text.
+- Computer status: "how much space is left", "how much memory is used" and "computer status" (disk, memory and battery in one reply); the switch "Time, battery, timers and sums" is now "Time, battery, timers, sums and computer status".

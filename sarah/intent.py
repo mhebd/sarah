@@ -37,7 +37,7 @@ class Parsed:
     kind: Literal[
         "open", "move", "close", "minimize", "maximize", "restore", "shrink", "desktop", "switch", "tile", "workspace",
         "volume", "media", "brightness", "dark_mode", "quiet", "screenshot", "lock",
-        "time", "date", "battery", "timer", "cancel_timer", "timer_left",
+        "time", "date", "battery", "disk", "memory", "computer", "timer", "cancel_timer", "timer_left",
         "note", "open_notes", "reminder", "reminders", "cancel_reminders", "sum", "only_wake", "other",
     ]
     name: str = ""  # an app, or the text of a note
@@ -101,6 +101,10 @@ _LEVEL = "(?P<what>volume|brightness)"
 _DARK = "dark ?mode"
 _DND = "(?:do not|don't|dont) disturb"
 _CANCEL = "(?:cancel|delete|remove|clear)"
+_DISK = r"(?:(?:dis[ck]|storage) space|space|storage|dis[ck] storage)"
+_RAM = "(?:memory|ram|r a m)"
+_PC = "(?:computer|pc|p c)"
+_HOW_FULL = r"(?: is|'s)?(?: being)? (?:left|free|used)"  # after "how much ..."
 _SAME_OPTION = {"increase": "up", "decrease": "down", "resume": "play", "stop": "pause", "un mute": "unmute"}
 
 # Whole commands that name no app, without "the", "my" and "please": (pattern, kind, its option)
@@ -125,6 +129,9 @@ _WHOLE = [
         (r"what time(?: is|'s|s) it|(?:what(?: is|'s|s)|tell me) time", "time", ""),
         (r"(?:what(?: is|'s|s) (?:date|today'?s date)|what day is it)(?: today)?", "date", ""),
         (r"battery(?: level)?|how much battery(?: is|'s) left", "battery", ""),
+        (rf"how much {_DISK}{_HOW_FULL}(?: on (?:dis[ck]|{_PC}))?|dis[ck] space|storage(?: space)?", "disk", ""),
+        (rf"how much {_RAM}{_HOW_FULL}|{_RAM} usage", "memory", ""),
+        (rf"(?:{_PC}|system) status|how(?: is|'s) {_PC}(?: doing)?", "computer", ""),
         (rf"(?:(?:set|start) )?(?:(?:a|an) )?{_DURATION} timer", "timer", ""),
         (rf"(?:(?:set|start) (?:(?:a|an) )?)?timer (?:(?:for|of) )?{_DURATION}", "timer", ""),
         (r"(?:cancel|stop) (?:all )?timers?", "cancel_timer", ""),

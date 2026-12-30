@@ -717,3 +717,60 @@ def test_a_correction_to_a_daily_task_keeps_its_words(heard, understand, meant):
 def test_a_daily_task_is_not_taught_over(heard):
     with pytest.raises(Refused, match="already understands"):
         correction(heard, "next song", lambda name: False)
+
+
+@pytest.mark.parametrize(
+    "text,kind",
+    [
+        ("how much space is left", "disk"), ("how much space is left?", "disk"), ("how much space's left", "disk"),
+        ("how much disk space is left", "disk"), ("how much disk space is free", "disk"),
+        ("how much disk space is used", "disk"), ("how much storage is left", "disk"),
+        ("how much storage is free", "disk"), ("how much storage is used", "disk"), ("how much space is free", "disk"),
+        ("how much disc space is left", "disk"), ("how much storage space is left", "disk"),
+        ("how much space is left on the disk?", "disk"), ("how much space is left on my PC", "disk"),
+        ("disk space", "disk"), ("Disc space.", "disk"), ("storage", "disk"), ("my storage please", "disk"),
+        ("how much memory is used", "memory"), ("how much memory is free", "memory"),
+        ("how much memory is left?", "memory"), ("how much memory is being used", "memory"),
+        ("how much RAM is used", "memory"), ("how much ram is free", "memory"), ("how much R.A.M. is left", "memory"),
+        ("memory usage", "memory"), ("RAM usage.", "memory"),
+        ("computer status", "computer"), ("PC status", "computer"), ("P.C. status?", "computer"),
+        ("system status", "computer"), ("how is my computer", "computer"), ("how is my computer doing?", "computer"),
+        ("how's my PC", "computer"), ("how is my pc doing", "computer"), ("how's the computer doing", "computer"),
+        ("please tell me how is my computer", "other"),
+    ],
+)
+def test_parse_questions_about_the_computer(text, kind):
+    assert said(text) == Parsed(kind)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "how much space do we need", "how much space is there in this room", "how much space is left in the box",
+        "how much memory do you have", "how much RAM should I buy", "space", "memory", "the memory", "status",
+        "what is your status", "how are you doing", "how is your computer", "how is the computer science class",
+        "the computer status is green today", "disk", "how much does storage cost", "storage is left",
+        "how much is left",
+    ],
+)
+def test_talk_about_space_and_memory_is_not_a_command(text):
+    assert said(text) == Parsed("other")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("how much time is left", Parsed("timer_left")),
+        ("how much battery is left", Parsed("battery")),
+        ("how much is 12 times 8", Parsed("sum", said="how much is 12 times 8")),
+        ("lock the computer", Parsed("lock")),
+        ("open Disk Usage Analyzer", Parsed("open", "disk usage analyzer")),
+        ("open Storage", Parsed("open", "storage")),
+        ("close System Monitor", Parsed("close", "system monitor")),
+        ("go to second workspace", Parsed("workspace", workspace=2)),
+        ("move this window to next workspace", Parsed("other")),
+        ("go to next workspace", Parsed("workspace", option="next")),
+    ],
+)
+def test_the_older_commands_stay_as_they_were_beside_the_computers(text, expected):
+    assert said(text) == expected

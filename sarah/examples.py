@@ -53,10 +53,14 @@ GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Hey Sarah, take a screenshot", "Saved in Pictures; the desktop asks your permission the first time"),
         ("Hey Sarah, lock the screen", "Locks your computer"),
     )),
-    ("Time, battery, timers and sums", (
+    ("Time, battery, timers, sums and computer status", (
         ("Hey Sarah, what time is it", "Tells you the time"),
         ("Hey Sarah, what's the date", "Tells you the day and date"),
         ("Hey Sarah, battery", "Tells you how full the battery is"),
+        ("Hey Sarah, how much space is left",
+         "Free space on the disk that holds your files. Also “disk space” and “storage”"),
+        ("Hey Sarah, how much memory is used", "Also “how much RAM is free” and “memory usage”"),
+        ("Hey Sarah, computer status", "Disk, memory and battery in one. Also “PC status” and “how is my PC”"),
         ("Hey Sarah, set a timer for 10 minutes", "Also hours and seconds, up to 24 hours. She tells you when it ends"),
         ("Hey Sarah, how much time is left", "For the timer ending first"),
         ("Hey Sarah, cancel the timer", "Cancels every timer"),

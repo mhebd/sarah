@@ -44,7 +44,7 @@ These targets were proposed in the approved design.
 
 Typing into apps; web search; web addresses made from what is said; chat or a language model; a window interface other than SARAH Settings; commands in other languages; apps with no menu entry; shutting down, restarting or sleeping.
 
-Added after the MVP: moving, closing and resizing windows (designs for [moving](specs/2026-12-28-sarah-windows-design.md) and [closing](specs/2026-12-29-sarah-window-actions-design.md)) and [everyday commands](specs/2026-12-30-sarah-everyday-commands-design.md) for windows, sound, the screen, timers and folders, and [daily tasks](specs/2026-12-30-sarah-daily-design.md): your own routines and websites, reminders, notes and sums.
+Added after the MVP: moving, closing and resizing windows (designs for [moving](specs/2026-12-28-sarah-windows-design.md) and [closing](specs/2026-12-29-sarah-window-actions-design.md)) and [everyday commands](specs/2026-12-30-sarah-everyday-commands-design.md) for windows, sound, the screen, timers and folders, and [daily tasks](specs/2026-12-30-sarah-daily-design.md): your own routines and websites, reminders, notes and sums; and [the computer's status](specs/2026-12-30-sarah-status-design.md): the disk, the memory and a low battery warning.
 
 ## Risks
 

@@ -121,7 +121,7 @@ def test_a_sum_is_said(said, reply):
 
 def test_sums_have_the_switch_of_time_and_timers():
     rig, _ = run("2 plus 2", config=Config(tasks={"answers": False}))
-    assert rig.said == ["Time, battery, timers and sums is turned off"]
+    assert rig.said == ["Time, battery, timers, sums and computer status is turned off"]
 
 
 NOW = datetime(2026, 12, 30, 10, 0)
@@ -676,3 +676,16 @@ def test_anything_else_that_is_too_long_is_acted_on_at_once(noting, said, config
 def test_a_note_that_ends_before_the_limit_is_read_once(noting):
     rig, unhinted = long_command(noting, "Sarah, take a note a", frames=[*[TALK] * 80, *[QUIET] * 30])
     assert rig.said == ["Noted: a"] and len(rig.heard) == 1 and unhinted == []
+
+
+def test_the_computer_status_in_a_routine_is_said_at_the_end():
+    fakes = Daily()
+    config = Config(routines={"report": ["how much space is left", "mute", "computer status"]})
+
+    rig, _ = run("report", config=config, fakes=fakes)
+
+    assert [call[0] for call in fakes.calls] == ["disk", "volume", "computer"]
+    assert rig.said == [
+        "Starting report", "120 gigabytes of 250 are free on the disk",
+        "120 gigabytes of 250 are free on the disk. 6.2 gigabytes of 15.5 of memory are used, 9.3 are free",
+    ]

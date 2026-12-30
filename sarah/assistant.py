@@ -61,12 +61,13 @@ WINDOW_COMMANDS = {
 SYSTEM_COMMANDS = {
     "volume": SOUND, "media": SOUND,
     "brightness": DESKTOP, "dark_mode": DESKTOP, "quiet": DESKTOP, "screenshot": DESKTOP, "lock": DESKTOP,
-    "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS,
+    "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS, "disk": ANSWERS, "memory": ANSWERS, "computer": ANSWERS,
     "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS, "sum": ANSWERS,
     "reminder": NOTES, "reminders": NOTES, "cancel_reminders": NOTES,
     "note": NOTES, "open_notes": NOTES,
 }
-QUESTIONS = {"time", "date", "battery", "timer_left", "sum", "reminders"}  # their answers are always shown in a popup
+# their answers are always shown in a popup
+QUESTIONS = {"time", "date", "battery", "disk", "memory", "computer", "timer_left", "sum", "reminders"}
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,9 @@ class Actions:
     time: Callable[[], Outcome]
     date: Callable[[], Outcome]
     battery: Callable[[], Outcome]
+    disk: Callable[[], Outcome]  # how full it is
+    memory: Callable[[], Outcome]
+    computer: Callable[[], Outcome]  # disk, memory and battery in one reply
     timers: Timers
     find_folder: Callable[[str], Folder | None]
     open_folder: Callable[[Folder], bool]
@@ -600,6 +604,9 @@ class Assistant:
             "time": actions.time,
             "date": actions.date,
             "battery": actions.battery,
+            "disk": actions.disk,
+            "memory": actions.memory,
+            "computer": actions.computer,
             "timer": lambda: actions.timers.start(command.amount),
             "cancel_timer": actions.timers.cancel,
             "timer_left": actions.timers.left,

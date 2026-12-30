@@ -111,6 +111,7 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 10. "Set a timer for 1 minute", turn SARAH off and on after it has passed: it is announced when she starts.
 11. "Open Downloads", "open Documents folder": the file manager shows them.
 12. "What time is it", "what's the date", "battery", with an English and a Bangla voice.
+13. "How much space is left", "how much memory is used", "computer status", with an English and a Bangla voice. The disk figures should be those of Files, and the memory close to `free -h`.
 
 ## Corrections (by hand)
 

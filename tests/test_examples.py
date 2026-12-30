@@ -51,7 +51,7 @@ def test_no_example_is_listed_twice():
 def test_the_groups():
     assert [title for title, _ in GROUPS] == [
         "Apps and folders", "Windows", "Workspaces and displays", "Sound and media", "Screen and notifications",
-        "Time, battery, timers and sums", "Notes and reminders",
+        "Time, battery, timers, sums and computer status", "Notes and reminders",
     ]
     for _, rows in GROUPS:
         for said, does in rows:

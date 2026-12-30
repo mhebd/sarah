@@ -20,6 +20,7 @@
 | S5 | everyday commands: window sizes and sides, switching, workspaces, sound, screen, time, timers and folders |
 | S6 | teaching SARAH what she misheard |
 | S7 | daily tasks: routines, your own websites, reminders, notes and sums |
+| S8 | the computer's status: disk, memory and a low battery warning |
 
 ## Later ideas (unconfirmed)
 

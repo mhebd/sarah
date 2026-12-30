@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sarah import desktop, extension, facts, folders, media, reminders, sound, websites
+from sarah import desktop, extension, facts, folders, media, reminders, sound, status, websites
 from sarah.apps import SETTINGS_APP, launch, list_apps, match_app
 from sarah.assistant import Actions, Assistant
 from sarah.audio import Microphone, MicrophoneError, SpeechDetector
@@ -115,7 +115,8 @@ def system_actions() -> Actions:
     return Actions(
         volume=sound.change, media=media.control, brightness=desktop.brightness, dark_mode=desktop.dark_mode,
         quiet=desktop.do_not_disturb, screenshot=desktop.screenshot, lock=desktop.lock, time=facts.time_now,
-        date=facts.date_today, battery=facts.battery, timers=Timers(), find_folder=folders.find,
+        date=facts.date_today, battery=facts.battery, disk=status.disk_space, memory=status.memory_use,
+        computer=status.computer_status, timers=Timers(), find_folder=folders.find,
         open_folder=folders.open_folder, open_website=websites.open_website,
         reminders=Reminders(reminders.default_path()), notes=Notes(),
     )
