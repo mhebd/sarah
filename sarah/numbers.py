@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 # one list of the words for both this module and the parser
-from sarah.intent import _TENS, _UNITS
-
+UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 _TOKEN = re.compile(
     r"(?P<half>(?<![^\W\d_])[ap](?:\.\s?m(?![\w'])\.?|\s?m(?![\w'])))"
     r"|[0-9]{1,2}:[0-9]{2}(?![0-9])"
@@ -56,12 +56,12 @@ def _at(words: Sequence[str], i: int) -> str:
 
 def _below_100(words: Sequence[str], i: int) -> tuple[int, int] | None:
     word = _at(words, i)
-    if word in _TENS:
-        value, unit = 10 * (2 + _TENS.index(word)), _at(words, i + 1)
-        if unit in _UNITS[1:10]:
-            return value + _UNITS.index(unit), i + 2
+    if word in TENS:
+        value, unit = 10 * (2 + TENS.index(word)), _at(words, i + 1)
+        if unit in UNITS[1:10]:
+            return value + UNITS.index(unit), i + 2
         return value, i + 1
-    return (_UNITS.index(word), i + 1) if word in _UNITS else None
+    return (UNITS.index(word), i + 1) if word in UNITS else None
 
 
 def _below_1000(words: Sequence[str], i: int) -> tuple[int, int] | None:
@@ -100,8 +100,8 @@ def _decimals(words: Sequence[str], i: int) -> tuple[str, int]:
     digits, j = "", i
     while len(digits) < 20:
         word = _at(words, j)
-        if word in _UNITS[:10]:
-            digits += str(_UNITS.index(word))
+        if word in UNITS[:10]:
+            digits += str(UNITS.index(word))
         elif word.isascii() and word.isdigit():
             digits += word
         else:
@@ -204,8 +204,8 @@ def _past_or_to(words: Sequence[str], i: int) -> tuple[int, int] | None:
 def _minutes(words: Sequence[str], i: int) -> tuple[int, int] | None:
     """The minutes after an hour: "30", "thirty", "oh five"."""
     word = _at(words, i)
-    if word in ("oh", "o") and _at(words, i + 1) in _UNITS[1:10]:
-        return _UNITS.index(words[i + 1]), i + 2
+    if word in ("oh", "o") and _at(words, i + 1) in UNITS[1:10]:
+        return UNITS.index(words[i + 1]), i + 2
     if word.isdigit():
         return (int(word), i + 1) if len(word) == 2 and int(word) < 60 else None
     found = _below_100(words, i)

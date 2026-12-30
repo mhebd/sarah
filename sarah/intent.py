@@ -5,6 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from sarah.numbers import TENS, UNITS
+
 WAKE_NAMES = {"sarah", "sara", "serah"}
 VERBS = {"open", "launch", "start"}
 MOVE_VERBS = {"move", "send", "put"}
@@ -86,9 +88,7 @@ _PLACE = re.compile(
 )
 
 
-_UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
-_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
-_NUM = rf"(?:\d+|(?:(?:a|one) )?hundred|(?:{'|'.join(_TENS)})(?: (?:{'|'.join(_UNITS[1:10])}))?|{'|'.join(_UNITS)})"
+_NUM = rf"(?:\d+|(?:(?:a|one) )?hundred|(?:{'|'.join(TENS)})(?: (?:{'|'.join(UNITS[1:10])}))?|{'|'.join(UNITS)})"
 _TIME_UNITS = {"hour": 3600, "minute": 60, "second": 1}
 _SPAN = rf"(?:half (?:(?:a|an) )?(?:hour|minute)|(?:{_NUM}|a|an) (?:hour|minute|second)s?)"
 _DURATION = rf"(?P<duration>{_SPAN}(?: (?:and )?{_SPAN})*)"
@@ -204,8 +204,8 @@ def _number(said: str) -> int:
         return int(said)
     if said in ("a", "an"):
         return 1
-    tens = 10 * (2 + _TENS.index(words[0])) if words[0] in _TENS else 0
-    return tens + (_UNITS.index(words[-1]) if words[-1] in _UNITS else 0)
+    tens = 10 * (2 + TENS.index(words[0])) if words[0] in TENS else 0
+    return tens + (UNITS.index(words[-1]) if words[-1] in UNITS else 0)
 
 
 def _seconds(duration: str) -> int:
