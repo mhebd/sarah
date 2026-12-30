@@ -271,6 +271,18 @@ def test_a_reminder_that_would_repeat_is_refused(said):
     assert read_reminder(f"remind me {said}", NOW) == REPEATS
 
 
+@pytest.mark.parametrize(
+    "said, text",
+    [
+        ("remind me at 5-2 call Rahim", "call Rahim"),  # "at five to call", as the recogniser writes it
+        ("remind me tomorrow at 9-2-Send the report", "Send the report"),
+        ("remind me at 5 2 eggs need boiling", "2 eggs need boiling"),
+    ],
+)
+def test_a_2_joined_to_the_time_by_a_hyphen_is_to(said, text):
+    assert read_reminder(said, NOW).text == text
+
+
 def test_two_hundred_characters_are_taken():
     assert read_reminder("remind me at 5 to " + "x" * 200, NOW) == Reminder(at(30, 17), "x" * 200)
 

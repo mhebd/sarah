@@ -400,6 +400,8 @@ def read_reminder(text: str, now: datetime) -> Reminder | Outcome | None:
     if _repeats(words, start, end):
         return REPEATS
 
+    if when and words[start : start + 2] == ["-", "2"]:
+        start += 2  # "at 5-2 call": the recogniser's "five to call"
     while start < end and words[start] in _PUNCTUATION:
         start += 1
     if start < end and words[start] in ("to", "that", "about", "for", "of", "and"):

@@ -44,3 +44,4 @@
 - Notes: "take a note buy milk and eggs", or "take a note" and then say it; "open my notes" opens them.
 - Routines: a phrase of your own, such as "start work", runs up to 10 commands you chose in SARAH Settings.
 - A list of websites and of routines in SARAH Settings.
+- A reminder whose "to" was written as "2" after the time ("at 5-2 call") no longer keeps the 2 in its text.
