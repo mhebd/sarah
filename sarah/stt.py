@@ -30,7 +30,7 @@ class Transcriber:
         segments, _ = self._model.transcribe(
             audio.astype(np.float32) / 32768.0,
             language="en",
-            beam_size=1,
+            beam_size=5,
             hotwords=self._hotwords,
         )
         return " ".join(segment.text.strip() for segment in segments).strip()
