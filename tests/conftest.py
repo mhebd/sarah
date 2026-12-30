@@ -7,7 +7,7 @@ import pytest
 import sarah.__main__ as cli
 
 # programs that would change this computer, or be seen or heard on it
-REAL_PROGRAMS = {"wpctl", "canberra-gtk-play", "notify-send", "spd-say", "gtk-launch", "systemctl", "gnome-extensions", "gsettings"}
+REAL_PROGRAMS = {"wpctl", "canberra-gtk-play", "notify-send", "spd-say", "gtk-launch", "systemctl", "gnome-extensions", "gsettings", "setpriv"}
 
 
 class RealDesktop(BaseException):
@@ -24,6 +24,8 @@ def nothing_real(monkeypatch, tmp_path):
             program = args.split()[0] if isinstance(args, str) else str(args[0])
             if Path(program).name in REAL_PROGRAMS:
                 raise RealDesktop(f"a test tried to run {program}")
+            if not isinstance(args, str) and list(args[1:4]) == ["-m", "sarah", "settings"]:
+                raise RealDesktop("a test tried to open the settings window")
             super().__init__(args, *rest, **options)
 
     monkeypatch.setattr(subprocess, "Popen", Popen)

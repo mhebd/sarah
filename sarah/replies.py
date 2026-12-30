@@ -107,6 +107,7 @@ _BANGLA = [
      "এখন উইন্ডো নিয়ন্ত্রণ করতে পারছি না। স্ক্রিন লক করা না থাকলে SARAH-র install-service আবার চালান, তারপর লগ আউট করে লগ ইন করুন"),
 ]
 _FIXED = {  # these look like one of the above with a name
+    "Teach": "শেখান",  # the button on a "Heard: ..." popup
     "Opening apps is turned off": "অ্যাপ খোলার সুবিধা বন্ধ করা আছে",
     "Moving windows is turned off": "উইন্ডো সরানোর সুবিধা বন্ধ করা আছে",
     "Closing apps is turned off": "অ্যাপ বন্ধ করার সুবিধা বন্ধ করা আছে",

@@ -1,3 +1,4 @@
+import contextlib
 import sys
 import types
 
@@ -204,3 +205,42 @@ def test_settings_takes_the_text_to_teach(monkeypatch):
     assert cli.main(["settings", "--teach=--help me"]) == 0
     assert cli.main(["settings"]) == 0
     assert opened == [("mix song",), ("--help me",), ()]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_listening_gives_heard_popups_a_button_and_ends_it_with_sarah(monkeypatch, tmp_path, fails):
+    seen = []
+
+    class Anything:
+        off = False
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: None
+
+    class Button(Anything):
+        def close(self):
+            seen.append("closed")
+
+    class Listener(Anything):
+        def run(self, feed, opened):
+            if fails:
+                raise MicrophoneError("gone")
+
+    monkeypatch.setattr(cli, "CONFIG_PATH", tmp_path / "none.toml")
+    monkeypatch.setattr(cli.Voiceprint, "load", lambda path: None)
+    for name in ("Embedder", "WakeDetector", "Transcriber", "Speaker", "Tray", "SpeechDetector"):
+        monkeypatch.setattr(cli, name, Anything)
+    monkeypatch.setattr(cli, "Listener", Listener)
+    monkeypatch.setattr(cli, "TeachButton", Button)
+    monkeypatch.setattr(cli, "system_actions", lambda: None)
+    monkeypatch.setattr(cli, "ready_marker", contextlib.nullcontext)
+    monkeypatch.setattr(cli, "Feedback", lambda *args, **kwargs: seen.append(type(kwargs["teach_button"]).__name__) or kwargs["teach_button"])
+    if fails:
+        with pytest.raises(MicrophoneError):
+            cli.listen(False)
+    else:
+        assert cli.listen(False) == 0
+    assert seen == ["Button", "closed"]

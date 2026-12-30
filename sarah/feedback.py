@@ -9,15 +9,30 @@ CHIME = ["canberra-gtk-play", "--id=alarm-clock-elapsed"]
 
 
 class Feedback:
-    def __init__(self, voice: bool, run=subprocess.run, speak=None, popup_on_open: bool = True, language: str = "en"):
+    def __init__(
+        self, voice: bool, run=subprocess.run, speak=None, popup_on_open: bool = True, language: str = "en",
+        teach_button=None,
+    ):
+        self._teach_button = teach_button
         self._language = language
         self._popup_on_open = popup_on_open
         self._voice = voice
         self._speak = speak  # the natural voice; returns False if it cannot
         self._run = run
 
-    def notify(self, message: str) -> None:
-        self._call(["notify-send", "--app-name=SARAH", "--", "SARAH", in_language(self._language, message)])
+    def notify(self, message: str, teach: str | None = None) -> None:
+        """A popup. With `teach`, what was heard, it gets a button to make a correction of it."""
+        start = ["notify-send", "--app-name=SARAH"]
+        text = ["--", "SARAH", in_language(self._language, message)]
+        if teach is None or self._teach_button is None:
+            self._call([*start, *text])
+            return
+        action = f"--action=teach={in_language(self._language, 'Teach')}"
+        self._teach_button.show([*start, action, *text], teach, lambda: self._call([*start, *text]))
+
+    def close(self) -> None:
+        if self._teach_button is not None:
+            self._teach_button.close()
 
     def say(self, message: str) -> None:
         self.notify(message)

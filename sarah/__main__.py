@@ -22,6 +22,7 @@ from sarah.listener import Listener
 from sarah.service import LOCK_PATH, install, install_menu_entry, listening_lock, ready_marker
 from sarah.speech import Speaker
 from sarah.stt import HINT, Transcriber
+from sarah.teach import TeachButton
 from sarah.timers import Timers
 from sarah.tray import Tray
 from sarah.voices import VoiceDownloadError, download_voices, get_voice
@@ -135,10 +136,12 @@ def listen(explain: bool) -> int:
     if config.hide_mic_icon:
         tray.wait_shown(2.0)  # so the desktop's icon does not flash up first
     listener = Listener(tray, config.hide_mic_icon)
+    feedback = Feedback(
+        config.voice, speak=speaker.say, popup_on_open=config.popup_on_open,
+        language=get_voice(config.voice_name).language, teach_button=TeachButton(),
+    )
     assistant = Assistant(
-        wake, SpeechDetector(), transcriber.transcribe, find_app, launch,
-        Feedback(config.voice, speak=speaker.say, popup_on_open=config.popup_on_open,
-                 language=get_voice(config.voice_name).language),
+        wake, SpeechDetector(), transcriber.transcribe, find_app, launch, feedback,
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
         open_settings=lambda: launch(SETTINGS_APP), windows=Placer(), actions=system_actions(),
@@ -148,6 +151,7 @@ def listen(explain: bool) -> int:
         with ready_marker():
             listener.run(assistant.feed, opened=lambda: print(listening, flush=True))
     finally:
+        feedback.close()
         tray.close()
     print("Turned off from the tray.", flush=True)
     return 0

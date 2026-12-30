@@ -37,6 +37,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount; and the rule for corrections | none |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup, speech and the timer sound | `notify-send`, `spd-say`, `canberra-gtk-play` |
+| `sarah/teach.py` | the button on a "Heard: ..." popup | `notify-send`, `setpriv` |
 | `sarah/windows.py` | what to ask of the window extension | `gi` (Gio) |
 | `sarah/outcome.py` | what an everyday action reports back, and their D-Bus call | `gi` (Gio) |
 | `sarah/sound.py` | volume and mute | `wpctl` |
@@ -132,3 +133,5 @@ A folder is opened instead of an app when its name is said with "folder", or whe
 ## Corrections
 
 The `[corrections]` table of the settings file maps a phrase SARAH mishears to the command meant. Only when what was heard is no command does `assistant.py` look for it: the whole phrase after the name, in one normal form made by the parser's own functions, so capitals, punctuation and "please" do not count. The command it leads to is carried out as if it had been said, and is not looked up again. `correction` in `intent.py` is the one rule for what may be taught, used when saving and again when using: the phrase must not be empty or a command already, and what it leads to must be a command and never a close.
+
+A "Heard: ..." popup has a "Teach" button. `notify-send --action` does not return until the popup is closed or the button pressed, so `teach.py` starts it and waits in a thread; the listening never waits. Only the newest has a live button, none waits more than 10 minutes, and `setpriv --pdeathsig` makes the kernel end it with SARAH, as systemd stops only her main process. If `notify-send` is too old for buttons, the plain popup is shown. The button starts `python -m sarah settings --teach=TEXT` with SARAH's own Python, from her own folder, so it works from the source folder and the package alike.

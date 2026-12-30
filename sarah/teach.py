@@ -1,0 +1,77 @@
+"""The "Teach" button on a "Heard: ..." popup.
+
+`notify-send` stays until its popup is closed or the button pressed, so it is waited for beside
+the listening, never in it. What was heard is in the arguments of the programs started here and
+nowhere else: nothing is written or logged.
+"""
+
+import subprocess
+import sys
+import threading
+from collections.abc import Callable
+from pathlib import Path
+
+from sarah.intent import MAX_TEACH
+
+PROJECT = Path(__file__).resolve().parent.parent
+LIMIT_S = 600
+# systemd stops only SARAH's main process: the kernel ends the waiting popup with her
+WITH_SARAH = ["setpriv", "--pdeathsig=TERM", "--"]
+QUIET = {"stdin": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
+
+
+def settings_argv(heard: str) -> list[str]:
+    """SARAH Settings, by the same Python and from the same folder as SARAH herself."""
+    return [sys.executable, "-m", "sarah", "settings", f"--teach={heard[:MAX_TEACH]}"]
+
+
+class TeachButton:
+    """At most one popup with a live button."""
+
+    def __init__(self, spawn=None, limit_s: float = LIMIT_S):
+        # looked up now, not when this module is read, so that the tests' guard is obeyed
+        self._spawn, self._limit = spawn or subprocess.Popen, limit_s
+        self._waiting = None
+
+    def show(self, popup: list[str], heard: str, without: Callable[[], None]) -> None:
+        """Start `popup`, a `notify-send` with the button. `without` shows it plain if that fails."""
+        self.close()
+        try:
+            # from the calling thread: the popup ends with the thread that started it
+            process = self._spawn([*WITH_SARAH, *popup], stdout=subprocess.PIPE, text=True, **QUIET)
+        except (OSError, ValueError):
+            without()
+            return
+        self._waiting = process
+        threading.Thread(target=self._wait, args=(process, heard, without), name="teach", daemon=True).start()
+
+    def close(self) -> None:
+        """End the waiting popup, if there is one."""
+        process, self._waiting = self._waiting, None
+        if process is not None:
+            process.kill()  # nothing happens if it has ended
+
+    def _wait(self, process, heard: str, without: Callable[[], None]) -> None:
+        try:
+            answer, _ = process.communicate(timeout=self._limit)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            return
+        except (OSError, ValueError):  # a reply that cannot be read must not stop SARAH
+            process.kill()
+            return
+        if process.returncode > 0:
+            without()  # an older notify-send has no buttons
+        elif answer.strip() == "teach":
+            self._open(heard)
+
+    def _open(self, heard: str) -> None:
+        try:
+            # its own session, so that Ctrl+C on SARAH leaves the window open
+            window = self._spawn(
+                settings_argv(heard), cwd=PROJECT, stdout=subprocess.DEVNULL, start_new_session=True, **QUIET
+            )
+        except (OSError, ValueError):
+            return
+        window.wait()  # or it would stay behind as a zombie

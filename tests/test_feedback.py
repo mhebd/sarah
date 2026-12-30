@@ -104,3 +104,48 @@ def test_a_missing_sound_player_is_not_fatal():
         raise FileNotFoundError(argv[0])
 
     Feedback(True, run=run).chime()
+
+
+class Button:
+    def __init__(self):
+        self.shown, self.closed = [], False
+
+    def show(self, popup, heard, without):
+        self.shown.append((popup, heard, without))
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("language,label,body", [
+    ("en", "Teach", "Heard: <b>mix</b>"), ("bn", "শেখান", "শুনেছি: <b>mix</b>"),
+])
+def test_what_was_heard_gets_a_teach_button(language, label, body):
+    calls, run = recorder()
+    button = Button()
+    feedback = Feedback(False, run=run, language=language, teach_button=button)
+    feedback.notify("Heard: <b>mix</b>", teach="<b>mix</b>")
+    [(popup, heard, without)] = button.shown
+    assert popup == ["notify-send", "--app-name=SARAH", f"--action=teach={label}", "--", "SARAH", body]
+    assert heard == "<b>mix</b>" and calls == []
+    without()  # no button to be had: the popup as it was
+    assert calls == [["notify-send", "--app-name=SARAH", "--", "SARAH", body]]
+    feedback.close()
+    assert button.closed
+
+
+def test_other_popups_have_no_button():
+    calls, run = recorder()
+    button = Button()
+    feedback = Feedback(False, run=run, teach_button=button)
+    feedback.notify("Ignored, no 'Sarah' heard: mix song")
+    feedback.say("I couldn't find photoshop")
+    assert button.shown == [] and len(calls) == 2
+
+
+def test_without_a_button_what_was_heard_is_a_plain_popup():
+    calls, run = recorder()
+    feedback = Feedback(False, run=run)
+    feedback.notify("Heard: mix", teach="mix")
+    feedback.close()
+    assert calls == [["notify-send", "--app-name=SARAH", "--", "SARAH", "Heard: mix"]]
