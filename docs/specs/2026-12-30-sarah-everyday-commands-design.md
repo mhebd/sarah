@@ -45,7 +45,7 @@ New switches: `sound` "Volume and media", `desktop` "Screen and notifications", 
 - **switch**: brings the app's last used window to the front, going to its workspace, and brings it back if minimized. Not open: "X isn't open". It never opens an app.
 - **desktop**: minimizes every window on the workspace you are looking at that allows it. None: "There is no window to minimize".
 - **workspace**: past the last one means the last one, as when moving. "previous" on the first and "next" on the last: "There is no other workspace there".
-- **volume**: steps of 10, limited to 0 to 100, on the default output. A number unmutes. "up" also unmutes.
+- **volume**: steps of 10 on the default output. A number is limited to 0 to 100 and unmutes. "up" also unmutes and stops at 100; over 100 (GNOME allows 150) it leaves the volume alone, and "down" goes 10 below it.
 - **media**: over MPRIS on the session bus. "pause" pauses every player that is playing. "play", "next" and "previous" go to the one playing, else to a paused one. No player: "Nothing is playing". Never read or say a title.
 - **brightness**: `org.gnome.SettingsDaemon.Power.Screen`, steps of 10, never below 5. No backlight: "I can't change the brightness of this screen".
 - **dark mode**: only `org.gnome.desktop.interface color-scheme` (`prefer-dark`, `default`), as GNOME's own switch does. No theme is changed.

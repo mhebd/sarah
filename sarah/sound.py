@@ -27,15 +27,17 @@ def change(option: str, amount: int | None = None, run=subprocess.run) -> Outcom
             step = {"up": STEP, "down": -STEP}[option]
             # the decimal mark follows the locale
             now = re.search(r"Volume: (\d+(?:[.,]\d+)?)", wpctl("get-volume", SINK))
-            level = round(float(now[1].replace(",", ".")) * 100) + step
+            present = round(float(now[1].replace(",", ".")) * 100)  # GNOME can allow up to 150
+            # "up" stops at 100, but must not bring down a volume that is already higher
+            level = max(present, min(100, present + step)) if option == "up" else max(0, present + step)
         elif type(amount) is int:
-            level = amount
+            level = max(0, min(100, amount))
         else:
             raise ValueError("not a number")
-        level = max(0, min(100, level))
         if amount is not None or option == "up":
             wpctl("set-mute", SINK, "0")
-        wpctl("set-volume", SINK, f"{level}%")
+        if not (amount is None and option == "up" and level > 100):  # over 100 already: leave it
+            wpctl("set-volume", SINK, f"{level}%")
         return Outcome(True, f"Volume {level} percent")
     except Exception:  # no wpctl, no output device, an answer that cannot be read
         return Outcome(False, "I couldn't change the volume")

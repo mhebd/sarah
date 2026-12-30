@@ -28,7 +28,7 @@ class Wpctl:
 @pytest.mark.parametrize(
     "option, before, after",
     [("up", "0.70", 80), ("down", "0.70", 60), ("up", "0.95", 100), ("up", "1.00", 100),
-     ("down", "0.05", 0), ("up", "0.00", 10), ("down", "1.40", 100), ("up", "0,70", 80),
+     ("down", "0.05", 0), ("up", "0.00", 10), ("down", "1.40", 130), ("down", "1.05", 95), ("up", "0,70", 80),
      ("down", "0.70 [MUTED]", 60)],
 )
 def test_steps_of_ten_within_0_and_100(option, before, after):
@@ -91,3 +91,11 @@ def test_an_answer_that_cannot_be_read_changes_nothing():
 
     assert change("up", None, run=wpctl) == FAILED
     assert wpctl.changes == []
+
+
+@pytest.mark.parametrize("before, said", [("1.40", 140), ("1.50 [MUTED]", 150), ("1.01", 101)])
+def test_up_never_makes_a_volume_over_100_quieter(before, said):
+    wpctl = Wpctl(before)
+
+    assert change("up", None, run=wpctl) == Outcome(True, f"Volume {said} percent")
+    assert wpctl.changes == [["set-mute", SINK, "0"]]  # unmuted, and left as loud as it was

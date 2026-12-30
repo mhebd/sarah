@@ -53,7 +53,7 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "switch to Chrome" (or "go to Chrome") | brings it to the front, on whichever workspace; never opens it |
 | "show desktop" (or "minimize all windows") | minimizes every window on this workspace |
 | "go to second workspace", "go to next workspace", "go to previous workspace" | takes you there |
-| "volume up", "volume down", "volume 50", "mute", "unmute" | the default output, in steps of 10 |
+| "volume up", "volume down", "volume 50", "mute", "unmute" | the default output, in steps of 10, up to 100%; a volume set higher elsewhere is not brought down by "up" |
 | "play", "pause", "next song", "previous video" | the music or video player; "resume" starts what she paused |
 | "brightness up", "brightness down", "brightness 70" | where the screen can be dimmed |
 | "dark mode on", "turn off dark mode", "do not disturb on" | GNOME's own switches |
