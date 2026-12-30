@@ -2,6 +2,7 @@
 
 import re
 import subprocess
+import unicodedata
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 
@@ -35,6 +36,16 @@ def _normalise(text: str) -> str:
     return re.sub(r"[\W_]+", " ", text.casefold()).strip()
 
 
+def spoken_name(text: str) -> str:
+    """A name as it is compared with what was heard: no capitals, punctuation, "the" or "please"."""
+    return clean_name(_normalise(text))
+
+
+def can_be_heard(text: str) -> bool:
+    """Whether SARAH could ever hear this: she hears English only."""
+    return all(unicodedata.name(c, "").startswith("LATIN") for c in text if c.isalpha())
+
+
 def match_app(
     spoken: str, apps: list[App], aliases: dict[str, str], cutoff: float, exact: bool = False
 ) -> App | None:
@@ -47,7 +58,7 @@ def match_app(
 
     named = sorted(((_normalise(app.name), app) for app in apps), key=lambda pair: pair[1].id)
     # a nickname loses the same words as what was heard, or it could never match
-    alias_ids = {clean_name(_normalise(key)): target for key, target in aliases.items()}
+    alias_ids = {spoken_name(key): target for key, target in aliases.items()}
 
     for variant in variants:
         if variant in alias_ids:
