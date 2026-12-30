@@ -46,4 +46,5 @@
 - A list of websites and of routines in SARAH Settings.
 - A reminder whose "to" was written as "2" after the time ("at 5-2 call") no longer keeps the 2 in its text.
 - Computer status: "how much space is left", "how much memory is used" and "computer status" (disk, memory and battery in one reply); the switch "Time, battery, timers and sums" is now "Time, battery, timers, sums and computer status".
+- Wi-Fi and Bluetooth: "turn off Wi-Fi" and "turn on Bluetooth" (also "switch", "enable" and "disable"), with their own switch in Settings, "Wi-Fi and Bluetooth".
 - Low battery warning: at 20 and at 10 percent SARAH says so by herself, with a sound and a popup; "Low battery warning" in SARAH Settings turns it off.

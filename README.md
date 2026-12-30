@@ -58,6 +58,7 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "brightness up", "brightness down", "brightness 70" | where the screen can be dimmed |
 | "dark mode on", "turn off dark mode" | GNOME's own dark style switch: apps that follow it change. Themes that are dark by themselves (GTK or shell theme) stay as they are; some desktops' own switch changes those too, SARAH's does not |
 | "do not disturb on" | GNOME's own switch |
+| "turn off Wi-Fi", "turn on Bluetooth" (also "switch", "enable" and "disable") | Wi-Fi through NetworkManager, Bluetooth through GNOME's own switch; no program is started and no password is asked for. Turning Bluetooth off cuts off a headset, mouse or keyboard. A switch on the computer itself that is off wins, and SARAH says so |
 | "take a screenshot" | saves it in Pictures; the desktop asks permission the first time (see below) |
 | "lock the screen" | locks it |
 | "what time is it", "what's the date", "battery" | tells you |
@@ -82,7 +83,7 @@ gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
   --method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot "''"
 ```
 
-The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Time, battery, timers, sums and computer status" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
+The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Wi-Fi and Bluetooth", "Time, battery, timers, sums and computer status" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
 
 **Low battery.** At 20 percent, and again at 10, SARAH says so by herself, with a sound and a popup: "The battery is at 20 percent. Plug in the charger". She looks once a minute, between commands. Each level is said once, until the charger is in or the battery is back above 25 percent. "Low battery warning" in SARAH Settings turns this off; it does not depend on the switch for the "battery" question. GNOME's own notice still shows.
 

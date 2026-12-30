@@ -44,6 +44,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/sound.py` | volume and mute | `wpctl` |
 | `sarah/media.py` | players, over MPRIS; reads only whether each is playing and can skip, and remembers which it paused | `gi` (Gio) |
 | `sarah/desktop.py` | brightness, dark mode, do not disturb, screenshot, lock | `gi` (Gio), the desktop portal |
+| `sarah/radios.py` | Wi-Fi and Bluetooth on and off | `gi` (Gio), NetworkManager, GNOME settings daemon |
 | `sarah/timers.py` | timers, kept as end times in a file | standard library |
 | `sarah/facts.py` | time, date, battery | `gi` (Gio), UPower |
 | `sarah/battery.py` | reads the battery and decides when to warn that it is low | `gi` (Gio), UPower |

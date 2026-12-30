@@ -112,6 +112,8 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 11. "Open Downloads", "open Documents folder": the file manager shows them.
 12. "What time is it", "what's the date", "battery", with an English and a Bangla voice.
 13. "How much space is left", "how much memory is used", "computer status", with an English and a Bangla voice. The disk figures should be those of Files, and the memory close to `free -h`.
+14. "Turn off Wi-Fi": the Wi-Fi menu shows it off and the reply is "Wi-Fi is off". "Turn on Wi-Fi": back on, and the reply is "Wi-Fi is on". Use a wired connection, or be ready to turn Wi-Fi on again by voice.
+15. "Turn off Bluetooth" with a headset or mouse connected: it disconnects; the Bluetooth menu shows it off. "Turn on Bluetooth": back on, and the device can be reconnected. Also check that "Wi-Fi and Bluetooth" is listed in SARAH Settings and that its switch works.
 
 ## Low battery warning (by hand)
 

@@ -21,6 +21,7 @@
 | S6 | teaching SARAH what she misheard |
 | S7 | daily tasks: routines, your own websites, reminders, notes and sums |
 | S8 | the computer's status: disk, memory and a low battery warning |
+| S9 | Wi-Fi and Bluetooth switched on and off by voice |
 
 ## Later ideas (unconfirmed)
 
