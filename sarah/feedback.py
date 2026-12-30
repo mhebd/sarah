@@ -10,6 +10,40 @@ OWN_POPUPS = 5  # more reminders than this at once share one popup
 SPOKEN = 4  # and more than this are not all read out
 
 
+class Gathered:
+    """Stands in for `Feedback` while a routine runs.
+
+    What worked is not mentioned. What has to be heard, a problem or the answer to a question,
+    is kept for the end, each once.
+    """
+
+    def __init__(self):
+        self.said: dict[str, None] = {}
+
+    def say(self, message: str) -> None:
+        self.said[message] = None
+
+    def opened(self, message: str) -> None:
+        pass
+
+
+class Gathered:
+    """Stands in for `Feedback` while a routine runs.
+
+    What worked is not mentioned. What has to be heard, a problem or the answer to a question,
+    is kept for the end, each once.
+    """
+
+    def __init__(self):
+        self.said: dict[str, None] = {}
+
+    def say(self, message: str) -> None:
+        self.said[message] = None
+
+    def opened(self, message: str) -> None:
+        pass
+
+
 class Feedback:
     def __init__(
         self, voice: bool, run=subprocess.run, speak=None, popup_on_open: bool = True, language: str = "en",

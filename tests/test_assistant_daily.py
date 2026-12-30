@@ -365,3 +365,131 @@ def test_nothing_is_announced_while_a_note_is_taken(noting, tmp_path, clock):
     assert d.rig.reminded == []
     d.hear(*[QUIET] * 25, *[QUIET] * SECOND)
     assert d.rig.reminded == [["Reminder for today at 10:01 AM: eat"]]
+
+
+FILES = App("org.gnome.Nautilus.desktop", "Files")
+ROUTINE_APPS = APPS | {"files": FILES}
+WORK = ["open Claude on second workspace", "volume 30", "open YouTube"]
+
+
+def routine(steps, said="start work", phrase="start work", apps=ROUTINE_APPS, fakes=None, tasks=None, other=None, **options):
+    config = Config(websites=SITES, routines={phrase: steps, **(other or {})}, tasks=tasks or {})
+    return run(said, apps=apps, config=config, fakes=fakes, **options)
+
+
+def test_a_routine_does_its_steps_in_order_saying_only_that_it_starts():
+    windows = Windows()
+    order = []
+    fakes = Daily()
+    fakes.calls = order
+    rig, _ = routine(WORK, fakes=fakes, windows=windows)
+
+    assert rig.said == rig.opened == ["Starting start work"] and rig.popups == []
+    assert rig.launched == [CLAUDE]
+    assert order == [("volume", "", 30), ("website", "https://www.youtube.com")]
+    assert windows.calls == [("new", CLAUDE.id, "Claude", {1, 2}, 2, None)]
+    assert rig.assistant.state == "idle" and rig.flushes == 1
+    assert "start work" not in " ".join(rig.events) and "running a routine" in rig.events
+
+
+def test_the_problems_of_a_routine_are_said_at_the_end_each_once():
+    fakes = Daily(browser=False)
+    rig, _ = routine(
+        ["close claude", "open YouTube", "open Gone", "close files", "open YouTube", "volume 30"],
+        fakes=fakes, windows=Windows(), tasks={"close_apps": False},
+    )
+
+    assert rig.said == [
+        "Starting start work", "Closing apps is turned off", "I couldn't open YouTube", "I skipped “open Gone”",
+    ]
+    assert ("volume", "", 30) in fakes.calls  # it goes on after a problem
+
+
+def test_answers_in_a_routine_are_said(daily):
+    rig, _ = routine(["2 plus 2", "what time is it", "what are my reminders", "mute"], fakes=daily)
+    assert rig.said == ["Starting start work", "2 plus 2 is 4", "It's 3:45 PM", "There are no reminders"]
+
+
+def test_timers_reminders_and_notes_are_set_without_a_word(daily, tmp_path):
+    daily.actions = replace(daily.actions, notes=Notes(tmp_path, lambda: NOW, home=tmp_path))
+    rig, _ = routine(["set a 10 minute timer", "remind me in 1 hour to stretch", "take a note began work"], fakes=daily)
+
+    assert rig.said == ["Starting start work"] and ("start", 600) in daily.calls
+    assert daily.actions.reminders.upcoming().reply == "Your reminders: today at 11:00 AM: stretch"
+    assert written(daily) == "- 2026-12-30 10:00: began work\n"
+
+
+def test_a_note_without_its_text_is_skipped_and_nothing_is_waited_for():
+    rig, _ = routine(["take a note"])
+    assert rig.said == ["Starting start work", "I skipped “take a note”"] and rig.assistant.state == "idle"
+
+
+def test_a_routine_that_locks_the_screen_goes_on_listening():
+    fakes = Daily()
+    rig, _ = routine(["volume 30", "lock the screen"], fakes=fakes)
+    assert fakes.calls[-1] == ("lock",) and rig.assistant.state == "idle" and rig.flushes == 1 and rig.resets == 1
+
+
+@pytest.mark.parametrize(
+    "later", ["maximize claude", "go to second workspace", "show desktop", "open files on second workspace",
+              "move this window to third workspace"],
+)
+def test_a_window_is_waited_for_when_a_later_step_needs_it_there(later):
+    windows = Windows()
+    routine(["open Claude", later], windows=windows)
+    assert windows.calls[0] == ("new", CLAUDE.id, "Claude", {1, 2}, None, None)
+
+
+@pytest.mark.parametrize("steps", [["open Claude"], ["open Claude", "volume 30", "open files"]])
+def test_no_window_is_waited_for_otherwise(steps):
+    windows = Windows()
+    routine(steps, windows=windows)
+    assert windows.calls == []
+
+
+def test_waiting_for_a_window_says_nothing_even_without_the_extension():
+    rig, _ = routine(["open Claude", "mute"], windows=Windows(broken=True))
+    assert rig.said == ["Starting start work"]
+    rig, _ = routine(["open Claude", "maximize claude"], windows=Windows(problem="I couldn't find the window of Claude"))
+    assert rig.said == ["Starting start work", "I couldn't find the window of Claude"]  # once, from the step
+
+
+def test_the_phrase_of_a_routine_comes_before_a_command():
+    """An app of that name may have been installed since it was saved."""
+    fakes = Daily()
+    rig, _ = routine(["mute"], said="open sesame", phrase="open sesame", apps={"sesame": CHROME}, fakes=fakes)
+    assert rig.launched == [] and fakes.calls == [("volume", "mute", None)]
+
+
+def test_a_routine_comes_before_a_correction():
+    fakes = Daily()
+    config = Config(routines={"mix work": ["mute"]}, corrections={"mix work": "next song"})
+    run("mix work", config=config, fakes=fakes)
+    assert fakes.calls == [("volume", "mute", None)]
+
+
+def test_a_correction_may_lead_to_a_routine():
+    fakes = Daily()
+    config = Config(routines={"start work": ["volume 30"]}, corrections={"Mix work.": "start work"})
+    rig, _ = run("mix work", config=config, fakes=fakes)
+    assert rig.said == ["Starting start work"] and fakes.calls == [("volume", "", 30)]
+    assert "using a correction" in rig.events
+
+
+def test_a_correction_never_leads_to_a_routine_that_closes():
+    config = Config(routines={"good night": ["close claude"]}, corrections={"mix night": "good night"})
+    windows = Windows()
+    rig, fakes = run("mix night", config=config, windows=windows)
+    assert rig.popups == ["Heard: Sarah mix night"] and windows.calls == []
+
+
+def test_a_routine_written_by_the_user_may_close_apps():
+    windows = Windows()
+    rig, _ = routine(["close claude"], windows=windows)
+    assert windows.calls == [("close", CLAUDE.id, "Claude", False)]
+
+
+def test_an_unnamed_phrase_starts_nothing():
+    fakes = Daily()
+    rig = command(["start work"], config=Config(routines={"start work": ["mute"]}), actions=fakes.actions)
+    assert fakes.calls == [] and rig.said == []

@@ -42,3 +42,5 @@
 - Sums: "what is 15 percent of 2400" is worked out and said; the switch "Time, battery and timers" is now "Time, battery, timers and sums".
 - Reminders: "remind me at 5 to call Rahim", listed and cancelled by voice; when due, a sound, a spoken reply and a popup that stays until closed. A new switch, "Notes and reminders".
 - Notes: "take a note buy milk and eggs", or "take a note" and then say it; "open my notes" opens them.
+- Routines: a phrase of your own, such as "start work", runs up to 10 commands you chose in SARAH Settings.
+- A list of websites and of routines in SARAH Settings.

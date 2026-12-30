@@ -235,6 +235,7 @@ FILLED = {
     "DAYS[today.weekday()]": ["Monday"], "today.day": ["5"], "MONTHS[today.month - 1]": ["January"],
     "when": ["today at 5:00 PM", "on 5 March at 9:00 AM"], "listed": ["today at 5:00 PM: hello"],
     "more": ["", "; and 2 more"], "said.removeprefix('my ')": ["photoshop"],
+    "routine.name": ["start work"], "said": ["open Gone App"],
 }
 
 

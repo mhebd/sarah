@@ -8,6 +8,8 @@ import numpy as np
 
 from sarah.apps import SETTINGS_APP
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
+from sarah.feedback import Gathered
+from sarah.feedback import Gathered
 from sarah.folders import Folder, is_folder_name
 from sarah.intent import (
     THIS_WINDOW,
@@ -24,6 +26,8 @@ from sarah.intent import (
 from sarah.notes import NOT_HEARD, Notes
 from sarah.outcome import Outcome
 from sarah.reminders import Reminder, Reminders
+from sarah.routines import Routine, correction_to_routine, find_routine
+from sarah.routines import Routine, correction_to_routine, find_routine
 from sarah.sums import answer
 from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, NOTES, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
 from sarah.timers import Timers
@@ -83,6 +87,13 @@ class Actions:
     open_website: Callable[[str], bool] | None = None  # in the default browser
     reminders: Reminders | None = None
     notes: Notes | None = None
+
+
+def _needs_windows(command) -> bool:
+    """Whether a step of a routine acts on windows or changes the workspace."""
+    if command.kind == "open":
+        return bool(command.workspace or command.display)
+    return command.kind in WINDOW_COMMANDS or command.kind in ("desktop", "workspace")
 
 
 def _frames(seconds: float) -> int:
@@ -195,33 +206,18 @@ class Assistant:
             self._finish()
             return
 
-        if not is_command(command, self._is_app):
-            command = self._corrected(text) or command
-
-        if command.kind == "open" and is_settings_request(command.name):
-            # before the task switches, so there is always a way back to them by voice
-            if self._open_settings():
-                self._report("opening SARAH Settings")
-                self._feedback.opened("Opening SARAH Settings")
+        # the user's own phrase comes first, then a command of SARAH's, then a correction
+        routine = find_routine(text, self._config.routines, self._find_app, self._config.websites)
+        if routine is None and not is_command(command, self._is_app):
+            meant = self._corrected(text)
+            if isinstance(meant, Routine):
+                routine = meant
             else:
-                self._report("could not open SARAH Settings")
-                self._feedback.say("I couldn't open SARAH Settings")
-        elif command.kind == "open" and not is_on(self._config, OPEN_APPS):
-            self._report("opening apps is off")
-            self._feedback.say(OPEN_APPS.off_reply)
-        elif command.kind == "open":
-            self._open(command)
-        elif command.kind in WINDOW_COMMANDS and is_command(command, self._is_app):
-            self._on_window(command)
-        elif command.kind == "desktop":
-            self._on_desk(command, WINDOW_SIZE, "Showing the desktop", lambda: self._windows.show_desktop())
-        elif command.kind == "workspace":
-            self._go(command)
-        elif command.kind in SYSTEM_COMMANDS and self._actions:
-            self._system(command)
+                command = meant or command
+        if routine:
+            self._run_routine(routine)
         else:
-            self._report("not a command")
-            self._feedback.notify(f"Heard: {text}", teach=text)
+            self._do(command, text)
         self._flush()  # drop what the microphone picked up while replying
         if self._note_next:
             self._await_note()
@@ -265,18 +261,64 @@ class Assistant:
         self._flush()
         self._finish()
 
+    def _do(self, command, text: str = "", settle: bool = False) -> None:
+        """Carry out one command. `settle`: wait for the window of an app it opens."""
+        if command.kind == "open" and is_settings_request(command.name):
+            # before the task switches, so there is always a way back to them by voice
+            if self._open_settings():
+                self._report("opening SARAH Settings")
+                self._feedback.opened("Opening SARAH Settings")
+            else:
+                self._report("could not open SARAH Settings")
+                self._feedback.say("I couldn't open SARAH Settings")
+        elif command.kind == "open" and not is_on(self._config, OPEN_APPS):
+            self._report("opening apps is off")
+            self._feedback.say(OPEN_APPS.off_reply)
+        elif command.kind == "open":
+            self._open(command, settle)
+        elif command.kind in WINDOW_COMMANDS and is_command(command, self._is_app):
+            self._on_window(command)
+        elif command.kind == "desktop":
+            self._on_desk(command, WINDOW_SIZE, "Showing the desktop", lambda: self._windows.show_desktop())
+        elif command.kind == "workspace":
+            self._go(command)
+        elif command.kind in SYSTEM_COMMANDS and self._actions:
+            self._system(command)
+        else:
+            self._report("not a command")
+            self._feedback.notify(f"Heard: {text}", teach=text)
+
+    def _run_routine(self, routine: Routine) -> None:
+        """Its steps in order, with one reply at the start and only what has to be heard at the end."""
+        self._report("running a routine")
+        self._feedback.opened(f"Starting {routine.name}")
+        feedback, gathered = self._feedback, Gathered()
+        self._feedback = gathered
+        try:
+            commands = [step.command for step in routine.steps]
+            for i, command in enumerate(commands):
+                self._do(command, settle=any(map(_needs_windows, commands[i + 1 :])))
+            for said, _ in routine.skipped:
+                gathered.say(f"I skipped “{said}”")
+        finally:
+            self._feedback = feedback
+        for message in gathered.said:
+            feedback.say(message)
+
     def _is_app(self, name: str) -> bool:
         """Whether this is an app's name or part of it, as "go to" needs."""
         return self._find_app(name, True) is not None
 
     def _corrected(self, text: str):
-        """The command the user taught for this, or None. It is not looked up again."""
+        """The command or routine the user taught for this, or None. It is not looked up again."""
         said, found = phrase(text), None
-        for heard, understand in self._config.corrections.items():
+        config = self._config
+        for heard, understand in config.corrections.items():
             if phrase(heard) != said:
                 continue
             try:
-                found = correction(heard, understand, self._is_app)[2]
+                to = correction_to_routine(heard, understand, config.routines, self._find_app, config.websites)
+                found = to[1] if to else correction(heard, understand, self._is_app)[2]
             except Refused:  # the file can be edited by hand
                 pass
         if found:
@@ -290,7 +332,7 @@ class Assistant:
             self._feedback.say(f"I couldn't find {name}")
         return app
 
-    def _open(self, command) -> None:
+    def _open(self, command, settle: bool = False) -> None:
         name = command.name
         # with a workspace or display asked for, it is an app: folder and website windows are not placed
         if self._actions and not (command.workspace or command.display):
@@ -308,7 +350,7 @@ class Assistant:
         placing = bool(command.workspace or command.display)
         allowed = placing and is_on(self._config, MOVE_WINDOWS)
         before = None
-        if allowed and self._windows:
+        if (allowed or (settle and not placing)) and self._windows:
             try:
                 before = self._windows.snapshot()  # so that the new window can be told apart
             except WindowsUnavailable:
@@ -320,6 +362,8 @@ class Assistant:
         self._report(f"opening {app.name}")
         self._feedback.opened(f"Opening {app.name}")
         if not placing:
+            if before is not None:
+                self._wait_for_window(app, before)
             return
         if not allowed:
             self._feedback.say(MOVE_WINDOWS.off_reply)
@@ -333,6 +377,16 @@ class Assistant:
         if problem:
             self._report("could not place the window")
             self._feedback.say(problem)
+
+    def _wait_for_window(self, app, before) -> None:
+        """Until the app's window is there, so that a later step finds it, and on this workspace.
+
+        Nothing is moved; a window that never comes is for that step to report.
+        """
+        try:
+            self._windows.place_new(app.id, app.name, before, None, None)
+        except WindowsUnavailable:
+            pass
 
     def _is_called(self, words: str) -> bool:
         """Whether an app has exactly this name or nickname."""

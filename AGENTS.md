@@ -4,7 +4,7 @@ SARAH is an offline voice assistant for the Linux desktop. Read the [design](doc
 
 ## Scope
 
-SARAH opens apps and your own folders, closes apps, arranges and switches their windows and workspaces, changes volume, media players, brightness, dark mode and do not disturb, takes a screenshot, locks the screen, tells the time, date and battery, and runs timers. Do not add typing, chat, web search, shutting down, restarting or sleeping, Wi-Fi or Bluetooth switches, windows of her own beyond SARAH Settings, or other languages (beyond replies in Bangla) without the user's approval. A new reply needs its Bangla in `sarah/replies.py`; the tests check this. Work from the [build plan](docs/plans/2026-12-27-sarah-mvp-plan.md), task by task.
+SARAH opens apps and your own folders, closes apps, arranges and switches their windows and workspaces, changes volume, media players, brightness, dark mode and do not disturb, takes a screenshot, locks the screen, tells the time, date and battery, and runs timers. She also opens websites from the user's own list, runs the user's routines, keeps reminders, takes notes and works out sums. Do not add typing, chat, web search, shutting down, restarting or sleeping, Wi-Fi or Bluetooth switches, windows of her own beyond SARAH Settings, or other languages (beyond replies in Bangla) without the user's approval. A new reply needs its Bangla in `sarah/replies.py`; the tests check this. Work from the [build plan](docs/plans/2026-12-27-sarah-mvp-plan.md), task by task.
 
 ## Layout
 

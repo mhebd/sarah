@@ -81,6 +81,18 @@ gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
 
 The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Time, battery, timers and sums" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
 
+## Routines
+
+A routine is a phrase of your own that does several things. Add one under **Routines** in SARAH Settings: the phrase, such as `start work`, and up to 10 commands, one on each line, written as you would say them:
+
+```
+open Chrome on first workspace
+open Terminal on second workspace
+volume 30
+```
+
+Say "Hey Sarah, start work". She says "Starting start work" once, carries out the commands in order without a reply for each, and at the end says only what went wrong, and the answers to any questions among them. She does not listen while a routine runs, which with several apps to open and place can take half a minute or more. Your phrase comes before everything else she knows. Websites are added in the same window.
+
 ## Tray icon
 
 While SARAH listens she shows an icon in the top bar, with "SARAH Settings…" and "Turn SARAH off". No icon means she is not listening. "Hide the microphone icon" in Settings (off by default) removes the desktop's own microphone icon for SARAH only, and only while her tray icon is showing.

@@ -35,7 +35,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/wake.py` | wake detector behind one interface | openWakeWord speech embeddings |
 | `sarah/enroll.py` | live training, writes the voiceprint | audio, wake |
 | `sarah/stt.py` | command audio to text | faster-whisper |
-| `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount; and the rule for corrections | none |
+| `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount, or for a sum or reminder the words as heard; and the rule for corrections | numbers, sums, reminders, notes |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup, speech and the timer sound | `notify-send`, `spd-say`, `canberra-gtk-play` |
 | `sarah/teach.py` | the button on a "Heard: ..." popup | `notify-send`, `setpriv` |
@@ -52,6 +52,11 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/websites.py` | check, find and open the user's websites | `gio open` |
 | `sarah/reminders.py` | read when, keep in a file, say what is due | numbers, config |
 | `sarah/notes.py` | add to and open the notes file | folders, `gio open` |
+| `sarah/routines.py` | the rules for a routine, when saved and when run | parsing, apps, folders, websites |
+
+## What a heard phrase does
+
+In this order: a routine whose phrase it is; a command of SARAH's own; a correction, which may lead to a routine; otherwise "Heard: ...". The steps of a routine are carried out one after another in the listening loop, with a stand-in for the replies that keeps only problems and answers for the end. After opening an app, a routine waits for its window if a later step acts on windows or changes the workspace.
 
 ## Voice training
 
