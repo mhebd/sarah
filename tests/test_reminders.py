@@ -433,6 +433,15 @@ def test_what_was_missed_is_said_with_its_time_soonest_first(store, path, clock)
     ]
 
 
+def test_a_reminder_for_a_date_is_not_one_for_on_it(store, path, clock):
+    store.add(Reminder(at(5, 17, month=1, year=2027), "call"))
+    assert store.cancel_last() == Outcome(True, "Cancelled the reminder for 5 January at 5:00 PM: call")
+
+    store.add(Reminder(at(31, 9), "eat"))
+    clock.now = at(2, 10, month=1, year=2027)
+    assert Reminders(path, clock).due() == ["Reminder for 31 December at 9:00 AM: eat"]
+
+
 def test_they_outlive_a_restart_and_a_change_of_time_zone(store, path, clock, zone):
     store.add(Reminder(at(30, 17), "call"))
     zone("Asia/Dhaka")  # 17:00 UTC is 23:00 there

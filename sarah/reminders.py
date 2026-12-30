@@ -434,6 +434,11 @@ def _when_words(due: datetime, now: datetime) -> str:
     return f"{day} at {due.hour % 12 or 12}:{due.minute:02} {'AM' if due.hour < 12 else 'PM'}"
 
 
+def _for_words(due: datetime, now: datetime) -> str:
+    """As `_when_words`, to follow "the reminder for": "5 March at 9:00 AM", without "on"."""
+    return _when_words(due, now).removeprefix("on ")
+
+
 def default_path() -> Path:
     return Path.home() / ".local/share/sarah/reminders.json"
 
@@ -578,7 +583,7 @@ class Reminders:
             self._save(self._items)  # before they are announced, so that a restart does not repeat them
             for due, text in taken:
                 if now.timestamp() - due > _LATE_S:
-                    messages.append(f"Reminder for {_when_words(datetime.fromtimestamp(due), now)}: {text}")
+                    messages.append(f"Reminder for {_for_words(datetime.fromtimestamp(due), now)}: {text}")
                 else:
                     messages.append(f"Reminder: {text}")
         return messages
@@ -620,5 +625,5 @@ class Reminders:
         if not self._save(self._items[:-1]):
             return NOT_CANCELLED
         self._keep(self._items[:-1])
-        when = _when_words(datetime.fromtimestamp(due), self._now())
+        when = _for_words(datetime.fromtimestamp(due), self._now())
         return Outcome(True, f"Cancelled the reminder for {when}: {text}")

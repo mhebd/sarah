@@ -22,7 +22,7 @@ _DURATION = r"((?:\d+ (?:hour|minute|second)s?(?: (?=\d))?)+)"
 
 # when a reminder is for, as sarah/reminders.py says it
 _WHEN = (
-    rf"(?:today|tomorrow|yesterday|on \d{{1,2}} (?:{'|'.join(_MONTHS)})(?: \d{{4}})?) at \d{{1,2}}:\d\d (?:AM|PM)"
+    rf"(?:today|tomorrow|yesterday|(?:on )?\d{{1,2}} (?:{'|'.join(_MONTHS)})(?: \d{{4}})?) at \d{{1,2}}:\d\d (?:AM|PM)"
 )
 _RELATIVE = {"today": "আজ", "tomorrow": "আগামীকাল", "yesterday": "গতকাল"}
 _SIGNS = {"plus": "যোগ", "minus": "বিয়োগ", "times": "গুণ", "divided by": "ভাগ"}
@@ -61,7 +61,7 @@ def _when(said: str, of: bool = False) -> str:
     if day in _RELATIVE:
         day = _RELATIVE[day]
     else:
-        _, number, month, *year = day.split()
+        number, month, *year = day.removeprefix("on ").split()
         day = f"{_digits(number)} {_MONTHS[month]}" + (f", {_digits(year[0])}" if year else "")
     hour, rest = clock.split(":")
     at = _clock(hour, *rest.split())
