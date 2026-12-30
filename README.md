@@ -57,11 +57,19 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "play", "pause", "next song", "previous video" | the music or video player; "resume" starts what she paused |
 | "brightness up", "brightness down", "brightness 70" | where the screen can be dimmed |
 | "dark mode on", "turn off dark mode", "do not disturb on" | GNOME's own switches |
-| "take a screenshot" | the desktop asks your permission and saves it in Pictures |
+| "take a screenshot" | saves it in Pictures; the desktop asks permission the first time (see below) |
 | "lock the screen" | locks it |
 | "what time is it", "what's the date", "battery" | tells you |
 | "set a timer for 10 minutes", "how much time is left", "cancel the timer" | a popup, a sound and a reply when it ends |
 | "open Downloads" | your folder; also Documents, Pictures, Music, Videos, Desktop and Home. Say "open Music folder" if an app has the same name |
+
+**Screenshot permission.** The desktop knows SARAH only as "a program outside a sandbox", so one "Allow" is remembered for every such program, not for her alone. To take it back:
+
+```bash
+gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
+  --object-path /org/freedesktop/impl/portal/PermissionStore \
+  --method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot "''"
+```
 
 The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications" and "Time, battery and timers" in SARAH Settings turn these off.
 

@@ -97,7 +97,14 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 3. Players: with music or a video playing in a player or a browser: "pause", "play", "next song", "previous song". With none open: she says nothing is playing.
 4. Brightness (laptop or a screen GNOME can dim): "brightness down", "brightness 70".
 5. "Dark mode on", then "dark mode off". "Do not disturb on", then send yourself a notification (`notify-send test`): no popup; "do not disturb off". With do not disturb on, see whether SARAH's own popups still show.
-6. "Take a screenshot": the desktop asks once whether SARAH may; allow it and the picture is in Pictures. Refuse it on another account, or clear the permission, to hear the refusal.
+6. "Take a screenshot": the desktop asks once; allow it and the picture is in Pictures. The answer counts for every program outside a sandbox, not SARAH alone ([SECURITY.md](../SECURITY.md)). To take it back, or to be asked again and hear the refusal:
+
+   ```bash
+   gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
+     --object-path /org/freedesktop/impl/portal/PermissionStore \
+     --method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot "''"
+   ```
+
 7. "Lock the screen". Then, locked, say "volume up" (it works) and "switch to terminal" (she cannot control windows).
 8. "Set a timer for 1 minute": popup, sound and reply when it ends; with "Speak replies" off, popup and sound.
 9. "Set a timer for 2 minutes", suspend for 3 minutes, wake: it is announced.

@@ -48,7 +48,7 @@ GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Hey Sarah, dark mode off", "Back to the light style. Also “light mode on”"),
         ("Hey Sarah, do not disturb on", "No notification popups"),
         ("Hey Sarah, do not disturb off", "Shows notification popups again"),
-        ("Hey Sarah, take a screenshot", "Saved in Pictures; the desktop asks your permission first"),
+        ("Hey Sarah, take a screenshot", "Saved in Pictures; the desktop asks your permission the first time"),
         ("Hey Sarah, lock the screen", "Locks your computer"),
     )),
     ("Time, battery and timers", (

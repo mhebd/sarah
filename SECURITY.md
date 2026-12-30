@@ -13,7 +13,7 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 | Programs | No shell, and no command line is put together from speech: every program is started with its arguments as a list. `wpctl` is given fixed words and a checked number; `gtk-launch` the ID of an app taken from the app list; `notify-send` and `spd-say` the text of a popup or reply, after `--`, which can name an app or repeat what was heard; `canberra-gtk-play` and `systemctl` only fixed words. |
 | Window extension | A GNOME Shell extension of SARAH's offers five session D-Bus methods: list windows (app IDs, positions, sizes and states, never titles); move one to a workspace or display; close, minimize, maximize, restore, shrink or switch to one; give one a position and size; and change workspace. Any program in your session can call them. |
 | Players | Of a music or video player only whether it is playing and whether it can skip are read, never what is playing. |
-| Screenshots | Only when asked for, through the desktop's screenshot portal, which asks your permission itself and saves the picture in Pictures. SARAH never reads it. Her extension cannot take one, so no other program can get one through SARAH. |
+| Screenshots | Only when asked for, through the desktop's screenshot portal, which saves the picture in Pictures. SARAH never reads it, and her extension cannot take one. The portal's permission is not SARAH's alone: see [Screenshot permission](#screenshot-permission). |
 | Timers | End times and lengths, in `$XDG_RUNTIME_DIR/sarah-timers.json`, readable by you only (mode 0600). Gone when you log out. |
 | Voiceprint | Numbers derived from your voice, in `~/.config/sarah/voiceprint.npz`, readable by you only (mode 0600). Delete the file to remove it. |
 | Heard text | Shown in popups. Not written to logs. |
@@ -26,6 +26,18 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 
 Popups with heard text may stay in the desktop's notification list until you clear them.
 
+## Screenshot permission
+
+The first time, the desktop asks whether a screenshot may be taken, and remembers the answer. SARAH runs as an ordinary user service, so the desktop cannot tell her from other programs: it knows her only as "a program outside a sandbox". **One "Allow" is remembered for every such program, not for SARAH alone**, and any of them can then take screenshots through the portal without asking. A "Deny" is remembered for them all as well.
+
+To take the permission back (the desktop then asks again the next time):
+
+```bash
+gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
+  --object-path /org/freedesktop/impl/portal/PermissionStore \
+  --method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot "''"
+```
+
 ## Threats
 
 | Threat | Effect | Response |
@@ -34,6 +46,7 @@ Popups with heard text may stay in the desktop's notification list until you cle
 | Someone imitates your voice, or plays a recording of it | They can open an app, or close a window; an app that does not ask loses unsaved work | Accepted: this is not authentication. "Close apps" can be switched off |
 | Misheard command | Wrong app opens, wrong window closes, or one of the everyday commands runs | Weak matches launch nothing. Closing and switching take only an app's name, part of it or its nickname; closing takes one window unless "all" is said, and never "all but". Every other command has to fit one of its forms exactly. A half-heard command word is repaired for maximize, minimize and restore, never for close |
 | A stranger's voice, a TV or a mishearing runs an everyday command | The sound gets loud (up to 100%) or muted, music stops or skips, the screen dims (never below 5%) or changes colours, notification popups stop showing, windows are minimized or rearranged, a folder opens, the screen locks, a screenshot is saved on this PC (once you have allowed it, without asking again), or every timer is cancelled | All of it can be undone by hand except a cancelled timer; nothing leaves the PC. "Volume and media", "Screen and notifications", "Time, battery and timers", "Move and switch windows" and "Minimize and maximize" can be switched off |
+| You allow the screenshot question for SARAH | Every program of yours outside a sandbox can then take screenshots through the portal without asking | Do not allow it, or take it back with the command under [Screenshot permission](#screenshot-permission); "Screen and notifications" stops SARAH asking |
 | Someone speaks to a locked PC | SARAH does not check whether the screen is locked, so she keeps listening. Window commands fail, as GNOME switches her extension off; the others still run: apps and folders open behind the lock screen, sound, players, brightness, dark mode and do not disturb change, timers can be set or cancelled, and the time, date and battery are told. A screenshot asked for then has not been tried | Switch off what you do not want, or turn SARAH off when you leave the PC |
 | You talk to someone called Sarah | "Sarah, close the window" closes the one in use | Accepted: the app can still ask; "Close apps" can be switched off |
 | A malicious desktop entry in your home folder | Launched if you ask for it by name | Same trust as your app menu |
