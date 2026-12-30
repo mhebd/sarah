@@ -674,6 +674,15 @@ def test_editing_a_routine(tmp_path):
     }
 
 
+def test_pasted_line_endings_are_lines(tmp_path):
+    rig = Rig(tmp_path)
+    dialog = rig.window.ask_routine()
+    rig.window.routine_fields[0].set_text("start work")
+    rig.window.routine_fields[1].get_buffer().set_text("volume 30\rmute\r\npause")
+    dialog.emit("response", "save")
+    assert rig.saved().routines == {"start work": ["volume 30", "mute", "pause"]}
+
+
 def test_cancelling_the_routine_dialog_saves_nothing(tmp_path):
     rig = Rig(tmp_path)
     dialog = rig.window.ask_routine()

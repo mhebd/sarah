@@ -605,10 +605,11 @@ class SettingsWindow(Adw.ApplicationWindow):
         dialog.set_focus(view if name else said)
         if name:
             said.set_text(name)
-            buffer.set_text("\n".join(dict((n, s) for n, s, *_ in self._model.routines()).get(name, [])))
+            config = self._model.config()
+            buffer.set_text("\n".join(config.routines.get(name, []) if config else []))
 
         def lines() -> list[str]:
-            return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).split("\n")
+            return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).splitlines()
 
         def check(*_):
             try:
