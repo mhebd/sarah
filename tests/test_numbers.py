@@ -108,7 +108,7 @@ def test_a_time_that_may_be_morning_or_evening(said, hour, minute):
         ("17:30 pm", 17, 30), ("9 in the morning", 9, 0), ("5 in the evening", 17, 0),
         ("3 in the afternoon", 15, 0), ("10 at night", 22, 0), ("12 at night", 0, 0), ("2 at night", 2, 0),
         ("half past 5 pm", 17, 30), ("quarter to midnight", 23, 45), ("half past noon", 12, 30),
-        ("quarter to 12 am", 23, 45),
+        ("quarter to 12 am", 23, 45), ("05:30 pm", 17, 30),
     ],
 )
 def test_a_time_that_says_which(said, hour, minute):

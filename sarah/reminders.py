@@ -1,0 +1,501 @@
+"""Reminders: reading one from what was said, and keeping them until they are due."""
+
+import json
+import math
+import os
+import re
+import unicodedata
+from dataclasses import dataclass, replace
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from sarah.config import atomic_write
+from sarah.facts import MONTHS
+from sarah.numbers import TimeOfDay, in_half, read_number, read_time, tokens
+from sarah.outcome import Outcome
+
+MOST = 100  # reminders kept at once
+LONGEST_TEXT = 200  # characters
+FURTHEST_S = 366 * 24 * 60 * 60  # a year
+MOST_SAID = 600  # characters after "remind me" that are worth reading
+MOST_BYTES = 1_000_000  # far more than any real file
+_JUST_PASSED_S = 60  # between reading "at 5" and adding it, 5 may have struck
+_LATE_S = 120  # announced this long after its time, a reminder is said with it
+
+NO_TIME = Outcome(False, "When should I remind you? Say at 5 PM, or in 20 minutes")
+NO_TEXT = Outcome(False, "What should I remind you about?")
+NOTHING = Outcome(False, "What should I remind you about, and when?")
+PAST = Outcome(False, "That time has already passed")
+FAR = Outcome(False, "A reminder can be at most a year ahead")
+LONG = Outcome(False, "A reminder can be at most 200 characters")
+FULL = Outcome(False, "There are already 100 reminders")
+NONE = Outcome(False, "There are no reminders")
+NOT_SAVED = Outcome(False, "I couldn't save the reminder")
+NOT_CANCELLED = Outcome(False, "I couldn't cancel the reminder")
+UNREADABLE = Outcome(False, "I couldn't read your reminders")
+DAMAGED = "Your reminders file was damaged, so I set it aside"
+
+
+@dataclass(frozen=True)
+class Reminder:
+    due: datetime  # local time
+    text: str
+
+
+@dataclass(frozen=True)
+class _When:
+    """What was said about the time of a reminder."""
+
+    day: int | None = None  # days from today
+    half: str = ""  # "am", "pm" or "night", from "tomorrow evening" and the like
+    time: TimeOfDay | None = None
+    delay: tuple[float, float] | None = None  # "in ...": seconds, and whole days
+
+
+_ASKED = re.compile(r"\W*(?:(?:please|can you|could you|hey)\b\W*)*remind me\b", re.IGNORECASE)
+_DAY_PARTS = [
+    (said.split(), day, half)
+    for said, day, half in (
+        ("the day after tomorrow", 2, ""), ("day after tomorrow", 2, ""),
+        ("tomorrow morning", 1, "am"), ("tomorrow afternoon", 1, "pm"), ("tomorrow evening", 1, "pm"),
+        ("tomorrow night", 1, "night"), ("tomorrow", 1, ""),
+        ("this morning", 0, "am"), ("this afternoon", 0, "pm"), ("this evening", 0, "pm"),
+        ("today morning", 0, "am"), ("today afternoon", 0, "pm"), ("today evening", 0, "pm"),
+        ("tonight", 0, "night"), ("today", 0, ""),
+        ("in the morning", None, "am"), ("in the afternoon", None, "pm"), ("in the evening", None, "pm"),
+        ("in the night", None, "night"), ("at night", None, "night"),
+    )
+]
+_SECONDS = {
+    word: size
+    for size, words in ((1, "second seconds sec secs"), (60, "minute minutes min mins"), (3600, "hour hours hr hrs"))
+    for word in words.split()
+}
+_DAYS = {"day": 1, "days": 1, "week": 7, "weeks": 7}
+_PARTS = {"half": 0.5, "quarter": 0.25}
+_PUNCTUATION = {",", ".", "?", "!", ":", ";", "-", "…", "।"}
+_POLITE = (["please"], ["thanks"], ["thank", "you"], ["for", "me"])
+_WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend"
+_MONTH = "|".join(month.lower() for month in MONTHS)
+_NTH = r"(?: (?:st|nd|rd|th))?"
+# a day that cannot be read, beside the time: taking the time alone would pick the wrong day
+_OTHER_DAY = (
+    rf"(?:(?:on|next|this|every) (?:{_WEEKDAY})|next (?:week|month|year)"
+    rf"|on (?:the )?(?:\d+{_NTH}(?: (?:of )?(?:{_MONTH}))?|(?:{_MONTH}) \d+{_NTH}))"
+)
+_OTHER_DAY_BEFORE = re.compile(rf"(?:^| ){_OTHER_DAY}$")
+_OTHER_DAY_AFTER = re.compile(rf"{_OTHER_DAY}(?: |$)")
+
+
+def _at(words: list[str], i: int) -> str:
+    return words[i] if i < len(words) else ""
+
+
+def _day_part(words: list[str], i: int) -> tuple[int | None, str, int] | None:
+    for said, day, half in _DAY_PARTS:
+        if words[i : i + len(said)] == said:
+            return day, half, i + len(said)
+    return None
+
+
+def _and_a_half(words: list[str], i: int) -> bool:
+    return words[i : i + 3] == ["and", "a", "half"]
+
+
+def _span(words: list[str], i: int) -> tuple[float, str, int] | None:
+    """One "20 minutes", "an hour and a half" or "half an hour": how many, of what, and the end."""
+    j = i + (_at(words, i) in ("a", "an") and _at(words, i + 1) in _PARTS)
+    if _at(words, j) in _PARTS:
+        amount, j = _PARTS[words[j]], j + 1
+        j += _at(words, j) == "of"
+        j += _at(words, j) in ("a", "an")
+    else:
+        if found := read_number(words, i):
+            amount, j = float(found[0]), found[1]
+        elif _at(words, i) in ("a", "an"):
+            amount, j = 1.0, i + 1
+        else:
+            return None
+        if _and_a_half(words, j):
+            amount, j = amount + 0.5, j + 3
+    unit = _at(words, j)
+    if unit not in _SECONDS and unit not in _DAYS:
+        return None
+    j += 1
+    if _and_a_half(words, j):
+        amount, j = amount + 0.5, j + 3
+    return amount, unit, j
+
+
+def _duration(words: list[str], i: int) -> tuple[float, float, int] | None:
+    """What follows "in": the seconds, the days, and the end."""
+    seconds, days, end = 0.0, 0.0, None
+    while found := _span(words, i if end is None else end + (_at(words, end) == "and")):
+        amount, unit, end = found
+        if unit in _DAYS:
+            days += amount * _DAYS[unit]
+        else:
+            seconds += amount * _SECONDS[unit]
+    if end is None:
+        return None
+    if days % 1:  # "in a day and a half"
+        seconds, days = seconds + days % 1 * 86400, days // 1
+    return seconds, days, end
+
+
+def _when(words: list[str], start: int) -> tuple[_When, int] | None:
+    """Everything about the time from `words[start]` on, and where it ends."""
+    when, i = _When(), start
+    while i < len(words):
+        if part := _day_part(words, i):
+            day, half, end = part
+            if day is not None and when.day is not None:
+                break
+            when = replace(when, day=when.day if day is None else day, half=half or when.half)
+        elif words[i] == "at" and when.time is None and (found := read_time(words, i + 1)):
+            time, end = found
+            if when.delay and when.delay[0]:
+                break
+            when = replace(when, time=time)
+        elif words[i] == "in" and when.delay is None and (found := _duration(words, i + 1)):
+            seconds, days, end = found
+            if when.time and seconds:
+                break
+            when = replace(when, delay=(seconds, days))
+        # "tomorrow 9 PM": after a day, a time that cannot be anything else needs no "at"
+        elif when.day is not None and when.time is None and (found := read_time(words, i)) and found[0].exact:
+            time, end = found
+            when = replace(when, time=time)
+        else:
+            break
+        i = end
+    return (when, i) if i > start else None
+
+
+def _last_when(words: list[str], first: int) -> tuple[_When, int] | None:
+    """The time said last: what it is, and where it starts."""
+    end = len(words)
+    while True:
+        for start in range(first, end):
+            found = _when(words[:end], start)
+            if found and found[1] == end:
+                return found[0], start
+        shorter = end
+        for polite in _POLITE:
+            if words[max(shorter - len(polite), 0) : shorter] == polite:
+                shorter -= len(polite)
+        while shorter and words[shorter - 1] in _PUNCTUATION:
+            shorter -= 1
+        if shorter == end:
+            return None
+        end = shorter
+
+
+def _split(words: list[str]) -> tuple[_When | None, int, int]:
+    """The time, and from which word to which the text goes. None for the time: there is none."""
+    start, end = 0, len(words)
+    if leading := _when(words, 0):
+        when, start = leading
+        if when.time and _OTHER_DAY_AFTER.match(" ".join(words[start:])):
+            return None, start, end
+        if not (when.time or when.delay) and (last := _last_when(words, start)):  # only a day so far
+            later, i = last
+            if later.day is None:
+                when = replace(later, day=when.day, half=when.half or later.half)
+                end = i
+    elif last := _last_when(words, 0):
+        when, end = last
+    else:
+        return None, start, end
+    if end < len(words) and when.time and _OTHER_DAY_BEFORE.search(" ".join(words[:end])):
+        return None, start, end
+    return when, start, end
+
+
+def _moments(day: date, time: TimeOfDay) -> list[datetime]:
+    """When on that day it can be that time, soonest first."""
+    midnight = datetime.combine(day, datetime.min.time())
+    if time.exact:
+        return [midnight.replace(hour=time.hour, minute=time.minute)]
+    # without AM or PM: between 6 in the morning and the midnight that ends the day
+    minutes = ((hour * 60 + time.minute) or 24 * 60 for hour in (time.hour % 12, time.hour % 12 + 12))
+    return [midnight + timedelta(minutes=m) for m in sorted(minutes) if 6 * 60 <= m <= 24 * 60]
+
+
+def _first_after(moments: list[datetime], now: datetime) -> datetime | None:
+    for moment in moments:
+        for fold in (0, 1):  # when the clocks go back, a time comes twice
+            if (again := moment.replace(fold=fold)).timestamp() > now.timestamp():
+                return datetime.fromtimestamp(again.timestamp())  # and one that is skipped, later
+    return None
+
+
+def _due(when: _When, now: datetime) -> datetime | Outcome:
+    day, time = when.day, when.time
+    if when.delay:
+        seconds, days = when.delay
+        if seconds > FURTHEST_S or days > FURTHEST_S / 86400:
+            return FAR
+        if not (seconds or days) or day is not None or (time and (seconds or not days)):
+            return NO_TIME
+        later = now + timedelta(days=days)
+        if not time:
+            return datetime.fromtimestamp(later.timestamp() + seconds)
+        day = int(days)
+    if time is None or (time := in_half(time, when.half)) is None:
+        return NO_TIME
+    today = now.date()
+    if day is None:
+        found = (_first_after(_moments(today + timedelta(days=n), time), now) for n in (0, 1))
+        return next(moment for moment in found if moment)
+    moments = _moments(today + timedelta(days=day), time)
+    # "tonight at 1" and "today at midnight" come after the evening of that day
+    small_hours = when.half == "night" and time.hour < 5
+    still_night = day == 0 and now.hour < 5 and _first_after(moments, now)
+    if (small_hours and not still_night) or (day == 0 and time.exact and (time.hour, time.minute) == (0, 0)):
+        moments = _moments(today + timedelta(days=day + 1), time)
+    return _first_after(moments, now) or PAST
+
+
+def _clean(text: str) -> str:
+    """On one line, without control characters or final punctuation."""
+    text = "".join(" " if unicodedata.category(c) in ("Cc", "Cs", "Zl", "Zp") else c for c in text)
+    return " ".join(text.split()).rstrip(" .?!,;:…।-–—")
+
+
+def _limits(ahead_s: float, text: str) -> Outcome | None:
+    if not text:
+        return NO_TEXT
+    if len(text) > LONGEST_TEXT:
+        return LONG
+    if ahead_s < -_JUST_PASSED_S:
+        return PAST
+    return FAR if ahead_s > FURTHEST_S else None
+
+
+def read_reminder(text: str, now: datetime) -> Reminder | Outcome | None:
+    """The reminder asked for in the words after "Sarah".
+
+    None when they ask for none; an `Outcome` saying what is missing or wrong when they do ask.
+    """
+    asked = _ASKED.match(text)
+    if not asked:
+        return None
+    body = text[asked.end() :].lstrip(" ,.:;!?-—–")
+    if len(body) > MOST_SAID:
+        return LONG
+    found = tokens(body)
+    words = [token.text for token in found]
+    while words and words[-1] in _PUNCTUATION:
+        words.pop()
+    when, start, end = _split(words)
+
+    while start < end and words[start] in _PUNCTUATION:
+        start += 1
+    if start < end and words[start] in ("to", "that", "about", "for", "of", "and"):
+        start += 1
+    while start < end and words[start] in _PUNCTUATION:
+        start += 1
+    while start < end and words[end - 1] in _PUNCTUATION:
+        end -= 1
+    said = _clean(body[found[start].start : found[end - 1].end]) if start < end else ""
+
+    due = _due(when, now) if when else NO_TIME
+    if isinstance(due, Outcome):
+        return NOTHING if due == NO_TIME and not said else due
+    return _limits(due.timestamp() - now.timestamp(), said) or Reminder(due, said)
+
+
+def _when_words(due: datetime, now: datetime) -> str:
+    """"today at 5:00 PM", "on 5 March at 9:00 AM"."""
+    ahead = (due.date() - now.date()).days
+    day = {-1: "yesterday", 0: "today", 1: "tomorrow"}.get(ahead)
+    if day is None:
+        day = f"on {due.day} {MONTHS[due.month - 1]}" + (f" {due.year}" if due.year != now.year else "")
+    return f"{day} at {due.hour % 12 or 12}:{due.minute:02} {'AM' if due.hour < 12 else 'PM'}"
+
+
+def default_path() -> Path:
+    return Path.home() / ".local/share/sarah/reminders.json"
+
+
+def _parse(raw: bytes) -> tuple[list[tuple[float, str]], bool]:
+    """(due, text) of each reminder, and whether all of the file could be understood."""
+    if len(raw) > MOST_BYTES:
+        return [], False
+    try:
+        entries = json.loads(raw)["reminders"]
+        if not isinstance(entries, list):
+            return [], False
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return [], False
+    reminders, whole = [], True
+    for entry in entries:
+        try:
+            due = datetime.fromisoformat(entry["due"]).timestamp()
+            datetime.fromtimestamp(due)  # out of range for this computer
+            text = _clean(entry["text"]) if isinstance(entry["text"], str) else ""
+            if not text or len(text) > LONGEST_TEXT:
+                raise ValueError("no usable text")
+        except (ValueError, KeyError, TypeError, OverflowError, OSError):
+            whole = False
+        else:
+            reminders.append((due, text))
+    return reminders, whole
+
+
+class Reminders:
+    """The reminders, held in memory and written to a file on every change.
+
+    A file that cannot be understood is renamed, never written over.
+    """
+
+    def __init__(self, path: Path, now=datetime.now):
+        self.path = path
+        self._now = now
+        self._warning: str | None = None  # said by the next `due`
+        self._blocked = False  # the file is there, and can be neither read nor moved
+        self._load()
+
+    def _signature(self) -> tuple | None:
+        try:
+            found = self.path.stat()
+        except OSError:
+            return None
+        return found.st_ino, found.st_size, found.st_mtime_ns, found.st_ctime_ns
+
+    def _keep(self, items: list[tuple[float, str]]) -> None:
+        self._items = items  # in the order they were added
+        self._soonest = min((due for due, _ in items), default=math.inf)
+
+    def _block(self) -> None:
+        self._blocked, self._warning = True, UNREADABLE.reply
+        self._keep([])
+
+    def _load(self) -> None:
+        self._blocked = False
+        self._keep([])
+        try:
+            if self.path.exists() and not self.path.is_file():
+                raise OSError("not a file")  # opening a pipe would never return
+            with self.path.open("rb") as file:
+                raw = file.read(MOST_BYTES + 1)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            self._block()
+        else:
+            items, whole = _parse(raw)
+            self._keep(items)
+            if not whole:
+                self._set_aside()
+        self._seen = self._signature()
+
+    def _set_aside(self) -> None:
+        aside, number = self.path.with_name(f"{self.path.name}.damaged"), 1
+        try:
+            while aside.exists() or aside.is_symlink():
+                number += 1
+                aside = self.path.with_name(f"{self.path.name}.damaged-{number}")
+            os.rename(self.path, aside)
+        except OSError:
+            self._block()
+            return
+        self._warning = DAMAGED
+        if self._items:
+            self._save(self._items)  # the ones that could be read
+
+    def _refresh(self) -> None:
+        """Take in an edit made by hand before acting on, or writing over, the file."""
+        if self._signature() != self._seen:
+            self._load()
+
+    def _save(self, items: list[tuple[float, str]]) -> bool:
+        entries = [
+            {"due": datetime.fromtimestamp(due).astimezone().isoformat(timespec="seconds"), "text": text}
+            for due, text in items
+        ]
+        try:
+            with atomic_write(self.path) as file:
+                file.write(json.dumps({"reminders": entries}, ensure_ascii=False, indent=1).encode())
+        except OSError:
+            return False
+        self._seen = self._signature()
+        return True
+
+    def add(self, reminder: Reminder) -> Outcome:
+        self._refresh()
+        now, due, text = self._now(), reminder.due.timestamp(), _clean(reminder.text)
+        if problem := _limits(due - now.timestamp(), text):
+            return problem
+        if self._blocked:
+            return NOT_SAVED
+        if len(self._items) >= MOST:
+            return FULL
+        items = [*self._items, (due, text)]
+        if not self._save(items):
+            return NOT_SAVED
+        self._keep(items)
+        when = _when_words(reminder.due, now)
+        return Outcome(True, f"I'll remind you {when}: {text}")
+
+    def due(self) -> list[str]:
+        """What to say for the reminders whose time has come, each only once.
+
+        Asked all the time, so it touches no file until one is due.
+        """
+        if self._warning is None and (not self._items or self._soonest > self._now().timestamp()):
+            return []
+        messages, self._warning = [self._warning] if self._warning else [], None
+        now = self._now()
+        if self._soonest <= now.timestamp():
+            self._refresh()
+            taken = sorted(item for item in self._items if item[0] <= now.timestamp())
+            self._keep([item for item in self._items if item[0] > now.timestamp()])
+            self._save(self._items)  # before they are announced, so that a restart does not repeat them
+            for due, text in taken:
+                if now.timestamp() - due > _LATE_S:
+                    messages.append(f"Reminder for {_when_words(datetime.fromtimestamp(due), now)}: {text}")
+                else:
+                    messages.append(f"Reminder: {text}")
+        return messages
+
+    def upcoming(self) -> Outcome:
+        """The next three, and how many more there are."""
+        self._refresh()
+        if self._blocked:
+            return UNREADABLE
+        if not self._items:
+            return NONE
+        now = self._now()
+        listed = "; ".join(
+            f"{_when_words(datetime.fromtimestamp(due), now)}: {text}" for due, text in sorted(self._items)[:3]
+        )
+        more = f"; and {len(self._items) - 3} more" if len(self._items) > 3 else ""
+        return Outcome(True, f"Your reminders: {listed}{more}")
+
+    def cancel_all(self) -> Outcome:
+        self._refresh()
+        if self._blocked:
+            return UNREADABLE
+        count = len(self._items)
+        if not count:
+            return NONE
+        if not self._save([]):
+            return NOT_CANCELLED
+        self._keep([])
+        return Outcome(True, "The reminder is cancelled" if count == 1 else "All reminders are cancelled")
+
+    def cancel_last(self) -> Outcome:
+        """Cancel the one added last."""
+        self._refresh()
+        if self._blocked:
+            return UNREADABLE
+        if not self._items:
+            return NONE
+        due, text = self._items[-1]
+        if not self._save(self._items[:-1]):
+            return NOT_CANCELLED
+        self._keep(self._items[:-1])
+        when = _when_words(datetime.fromtimestamp(due), self._now())
+        return Outcome(True, f"Cancelled the reminder for {when}: {text}")

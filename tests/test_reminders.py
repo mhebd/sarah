@@ -1,0 +1,483 @@
+import json
+import stat
+import time
+from datetime import datetime, timedelta
+
+import pytest
+
+from sarah import reminders
+from sarah.outcome import Outcome
+from sarah.reminders import Reminder, Reminders, read_reminder
+
+NOW = datetime(2026, 12, 30, 14, 0)  # a Wednesday
+
+NO_TIME = Outcome(False, "When should I remind you? Say at 5 PM, or in 20 minutes")
+NO_TEXT = Outcome(False, "What should I remind you about?")
+NOTHING = Outcome(False, "What should I remind you about, and when?")
+PAST = Outcome(False, "That time has already passed")
+FAR = Outcome(False, "A reminder can be at most a year ahead")
+LONG = Outcome(False, "A reminder can be at most 200 characters")
+NONE = Outcome(False, "There are no reminders")
+
+
+@pytest.fixture
+def zone(monkeypatch):
+    """Sets the local time zone for one test."""
+    def use(name):
+        monkeypatch.setenv("TZ", name)
+        time.tzset()
+
+    yield use
+    monkeypatch.undo()
+    time.tzset()
+
+
+@pytest.fixture(autouse=True)
+def utc(zone):
+    zone("UTC")
+
+
+def at(day, hour, minute=0, month=12, year=2026):
+    return datetime(year, month, day, hour, minute)
+
+
+@pytest.mark.parametrize(
+    "said, due, text",
+    [
+        ("remind me at 5 to call Rahim", at(30, 17), "call Rahim"),
+        ("Remind me at 5:30 PM to call Rahim.", at(30, 17, 30), "call Rahim"),
+        ("remind me to call Rahim at 5", at(30, 17), "call Rahim"),
+        ("remind me to call Rahim at 5.30 p.m.", at(30, 17, 30), "call Rahim"),
+        ("remind me to call Rahim at five thirty", at(30, 17, 30), "call Rahim"),
+        ("remind me to call Rahim at 5 30", at(30, 17, 30), "call Rahim"),
+        ("remind me to call Rahim at half past five", at(30, 17, 30), "call Rahim"),
+        ("remind me to call Rahim at 17:30", at(30, 17, 30), "call Rahim"),
+        ("remind me at 2 to eat", at(31, 14), "eat"),  # it is just 2, so the next time
+        ("remind me at 9 to sleep", at(30, 21), "sleep"),
+        ("remind me at 12 to sleep", at(31, 0), "sleep"),  # midnight comes before noon tomorrow
+        ("remind me at 12 AM to sleep", at(31, 0), "sleep"),
+        ("remind me at midnight to sleep", at(31, 0), "sleep"),
+        ("remind me at noon to eat", at(31, 12), "eat"),
+        ("remind me at 12 PM to eat", at(31, 12), "eat"),
+        ("remind me at 5 AM to run", at(31, 5), "run"),
+        ("remind me tomorrow at 9 to pay rent", at(31, 9), "pay rent"),
+        ("remind me tomorrow at 9 AM to pay rent", at(31, 9), "pay rent"),
+        ("remind me tomorrow at 5 to pay rent", at(31, 17), "pay rent"),
+        ("remind me tomorrow at 12 to pay rent", at(31, 12), "pay rent"),
+        ("remind me at 9 tomorrow to pay rent", at(31, 9), "pay rent"),
+        ("remind me to pay rent tomorrow at 9", at(31, 9), "pay rent"),
+        ("remind me to pay rent at 9 AM tomorrow", at(31, 9), "pay rent"),
+        ("remind me tomorrow to pay rent at 9", at(31, 9), "pay rent"),
+        ("remind me tomorrow 9 PM to pay rent", at(31, 21), "pay rent"),
+        ("remind me tomorrow evening at 8 to pay rent", at(31, 20), "pay rent"),
+        ("remind me tomorrow morning at 6 to pay rent", at(31, 6), "pay rent"),
+        ("remind me today at 5 to pay rent", at(30, 17), "pay rent"),
+        ("remind me tonight at 9 to lock the door", at(30, 21), "lock the door"),
+        ("remind me tonight at 12 to lock the door", at(31, 0), "lock the door"),
+        ("remind me tonight at 1 to lock the door", at(31, 1), "lock the door"),
+        ("remind me today at midnight to lock the door", at(31, 0), "lock the door"),
+        ("remind me in the evening at 7 to walk", at(30, 19), "walk"),
+        ("remind me to walk at 7 in the evening", at(30, 19), "walk"),
+        ("remind me to go to bed at 10 at night", at(30, 22), "go to bed"),
+        ("remind me day after tomorrow at 9 to pay rent", at(1, 9, month=1, year=2027), "pay rent"),
+        ("remind me in 20 minutes to check the cake", at(30, 14, 20), "check the cake"),
+        ("remind me to check the cake in 20 minutes", at(30, 14, 20), "check the cake"),
+        ("remind me in an hour to stretch", at(30, 15), "stretch"),
+        ("remind me in half an hour to stretch", at(30, 14, 30), "stretch"),
+        ("remind me in an hour and a half to stretch", at(30, 15, 30), "stretch"),
+        ("remind me in two and a half hours to stretch", at(30, 16, 30), "stretch"),
+        ("remind me in 1 hour and 15 minutes to stretch", at(30, 15, 15), "stretch"),
+        ("remind me in 90 seconds to stretch", datetime(2026, 12, 30, 14, 1, 30), "stretch"),
+        ("remind me in 2 days to pay rent", at(1, 14, month=1, year=2027), "pay rent"),
+        ("remind me in 2 days at 9 to pay rent", at(1, 9, month=1, year=2027), "pay rent"),
+        ("remind me in a week to pay rent", at(6, 14, month=1, year=2027), "pay rent"),
+        ("remind me to look at the 5 reports in 10 minutes", at(30, 14, 10), "look at the 5 reports"),
+        ("remind me in 10 minutes to look at the 5 reports", at(30, 14, 10), "look at the 5 reports"),
+        ("remind me in 10 minutes to check in 5 minutes", at(30, 14, 10), "check in 5 minutes"),
+        ("remind me to meet at the office at 5", at(30, 17), "meet at the office"),
+        ("remind me to call at 5 in 10 minutes", at(30, 14, 10), "call at 5"),
+        ("remind me at 5 to call Rahim tomorrow", at(30, 17), "call Rahim tomorrow"),
+        ("remind me at 5 that I have a meeting", at(30, 17), "I have a meeting"),
+        ("remind me about the Friday meeting at 5", at(30, 17), "the Friday meeting"),
+        ("remind me at 5 about the meeting", at(30, 17), "the meeting"),
+        ("Please remind me to call Rahim, at 5 please.", at(30, 17), "call Rahim"),
+        (", can you remind me to call Rahim at 5?", at(30, 17), "call Rahim"),
+        ("remind me to email Dr. Khan (HR) at 5.", at(30, 17), "email Dr. Khan (HR)"),
+        ("remind me to say please at 5", at(30, 17), "say please"),
+        ("remind me, at 5, to call Rahim.", at(30, 17), "call Rahim"),
+        ("remind me at 5 and call Rahim", at(30, 17), "call Rahim"),
+        ("remind me today evening at 6 to walk", at(30, 18), "walk"),
+        ("remind me tomorrow at 9 in the morning to walk", at(31, 9), "walk"),
+    ],
+)
+def test_reading_a_reminder(said, due, text):
+    assert read_reminder(said, NOW) == Reminder(due, text)
+
+
+@pytest.mark.parametrize(
+    "said, now, due",
+    [
+        ("at 5", at(30, 17), at(31, 17)),  # just passed
+        ("at 5", datetime(2026, 12, 30, 17, 0, 30), at(31, 17)),
+        ("at 5", at(30, 3), at(30, 17)),  # never 5 in the morning on a guess
+        ("at 6", at(30, 3), at(30, 6)),
+        ("at 6", at(30, 7), at(30, 18)),
+        ("at 12", at(30, 9), at(30, 12)),
+        ("at 12", at(30, 0, 30), at(30, 12)),
+        ("at 12:30", at(30, 13), at(31, 12, 30)),
+        ("tomorrow at 12 AM", at(30, 14), at(31, 0)),
+        ("tonight at 2", at(30, 1), at(30, 2)),
+    ],
+)
+def test_the_next_time_it_is_that_hour(said, now, due):
+    assert read_reminder(f"remind me {said} to eat", now) == Reminder(due, "eat")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "what time is it", "open reminders", "what are my reminders", "cancel my reminders", "",
+        "remind", "reminder me at 5", "I said remind me at 5",
+    ],
+)
+def test_what_is_no_reminder(said):
+    assert read_reminder(said, NOW) is None
+
+
+@pytest.mark.parametrize(
+    "said, problem",
+    [
+        ("remind me to call Rahim", NO_TIME),
+        ("remind me to call Rahim tomorrow", NO_TIME),
+        ("remind me tomorrow morning to water the plants", NO_TIME),
+        ("remind me to buy 2 eggs today", NO_TIME),
+        ("remind me to turn it off in 5", NO_TIME),
+        ("remind me at 25 to call", NO_TIME),
+        ("remind me in 0 minutes to call", NO_TIME),
+        ("remind me in 2 months to call", NO_TIME),
+        ("remind me on Friday at 5 to call", NO_TIME),  # a day SARAH cannot read is not guessed at
+        ("remind me to call on Friday at 5", NO_TIME),
+        ("remind me at 5 on Friday to call", NO_TIME),
+        ("remind me to call next week at 5", NO_TIME),
+        ("remind me to call on the 5th at 5", NO_TIME),
+        ("remind me to call on 5 January at 5", NO_TIME),
+        ("remind me at 5", NO_TEXT),
+        ("remind me at 5 to.", NO_TEXT),
+        ("remind me in 20 minutes", NO_TEXT),
+        ("remind me", NOTHING),
+        ("remind me tomorrow", NOTHING),
+        ("remind me today at 9 AM to eat", PAST),
+        ("remind me today at noon to eat", PAST),
+        ("remind me in 400 days to renew", FAR),
+        ("remind me in 999999999 weeks to renew", FAR),
+        ("remind me in 999999999 hours to renew", FAR),
+        ("remind me at 5 to " + "x" * 201, LONG),
+        ("remind me at 5 to " + "word " * 500, LONG),
+    ],
+)
+def test_what_is_missing_or_wrong(said, problem):
+    assert read_reminder(said, NOW) == problem
+
+
+def test_two_hundred_characters_are_taken():
+    assert read_reminder("remind me at 5 to " + "x" * 200, NOW) == Reminder(at(30, 17), "x" * 200)
+
+
+def test_the_text_keeps_capitals_and_loses_line_breaks():
+    assert read_reminder("remind me at 5 to call\nMr. Ali\x07 NOW!", NOW).text == "call Mr. Ali NOW"
+
+
+def test_in_minutes_counts_real_time_across_daylight_saving(zone):
+    zone("Europe/London")
+    before_spring = datetime(2027, 3, 28, 0, 50)  # clocks go from 1:00 to 2:00
+    before_autumn = datetime(2027, 10, 31, 1, 50)  # first time round; they go back at 2:00
+
+    spring = read_reminder("remind me in 20 minutes to eat", before_spring).due
+    autumn = read_reminder("remind me in 20 minutes to eat", before_autumn).due
+
+    assert spring == datetime(2027, 3, 28, 2, 10)
+    assert autumn == datetime(2027, 10, 31, 1, 10) and autumn.fold == 1
+    assert autumn.timestamp() - before_autumn.timestamp() == 1200
+
+
+def test_a_time_of_day_is_wall_time_across_daylight_saving(zone):
+    zone("Europe/London")
+
+    due = read_reminder("remind me tomorrow at 9 to eat", datetime(2027, 3, 27, 14, 0)).due
+
+    assert due == datetime(2027, 3, 28, 9, 0)
+    assert due.timestamp() - datetime(2027, 3, 27, 9, 0).timestamp() == 23 * 3600
+    # the second time the clock shows 1:30, "1:45 AM" is still to come
+    again = datetime(2027, 10, 31, 1, 30, fold=1)
+    soon = read_reminder("remind me at 1:45 AM to eat", again).due
+    assert soon.timestamp() - again.timestamp() == 15 * 60
+
+
+class Clock:
+    now = NOW
+
+    def __call__(self):
+        return self.now
+
+
+@pytest.fixture
+def clock():
+    return Clock()
+
+
+@pytest.fixture
+def path(tmp_path):
+    return tmp_path / "share" / "reminders.json"
+
+
+@pytest.fixture
+def store(path, clock):
+    return Reminders(path, clock)
+
+
+def test_adding_says_what_was_understood(store):
+    assert store.add(Reminder(at(30, 17), "call Rahim")) == Outcome(True, "I'll remind you today at 5:00 PM: call Rahim")
+    assert store.add(Reminder(at(31, 0), "sleep")) == Outcome(True, "I'll remind you tomorrow at 12:00 AM: sleep")
+    assert store.add(Reminder(at(5, 9, 5, month=1, year=2027), "pay")) == Outcome(
+        True, "I'll remind you on 5 January 2027 at 9:05 AM: pay")
+
+
+def test_a_later_day_of_this_year_has_no_year(path, clock):
+    clock.now = at(1, 10, month=3)
+
+    reply = Reminders(path, clock).add(Reminder(at(5, 12, month=4), "pay")).reply
+
+    assert reply == "I'll remind you on 5 April at 12:00 PM: pay"
+
+
+def test_the_file_is_the_users_only_and_readable(store, path):
+    store.add(Reminder(at(30, 17), "রহিম"))
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert json.loads(path.read_text()) == {"reminders": [{"due": "2026-12-30T17:00:00+00:00", "text": "রহিম"}]}
+
+
+def test_due_once_and_then_removed(store, path, clock):
+    store.add(Reminder(at(30, 17), "call Rahim"))
+
+    clock.now = datetime(2026, 12, 30, 16, 59, 59)
+    assert store.due() == []
+    clock.now = at(30, 17)
+    assert store.due() == ["Reminder: call Rahim"]
+    assert store.due() == []
+    assert json.loads(path.read_text()) == {"reminders": []}
+    assert Reminders(path, clock).due() == []
+
+
+def test_what_was_missed_is_said_with_its_time_soonest_first(store, path, clock):
+    store.add(Reminder(at(31, 9), "second"))
+    store.add(Reminder(at(30, 17), "first"))
+
+    clock.now = at(31, 10)
+    assert Reminders(path, clock).due() == [
+        "Reminder for yesterday at 5:00 PM: first",
+        "Reminder for today at 9:00 AM: second",
+    ]
+
+
+def test_they_outlive_a_restart_and_a_change_of_time_zone(store, path, clock, zone):
+    store.add(Reminder(at(30, 17), "call"))
+    zone("Asia/Dhaka")  # 17:00 UTC is 23:00 there
+    clock.now = at(30, 22, 59)
+    again = Reminders(path, clock)
+
+    assert again.due() == []
+    clock.now = at(30, 23)
+    assert again.due() == ["Reminder: call"]
+
+
+def test_the_clock_set_back_makes_it_wait(store, clock):
+    store.add(Reminder(at(30, 17), "call"))
+    clock.now = at(30, 10)
+    assert store.due() == []
+    clock.now = at(30, 18)
+    assert store.due() == ["Reminder for today at 5:00 PM: call"]
+
+
+def test_asking_what_is_due_reads_no_file(store, clock, monkeypatch):
+    store.add(Reminder(at(30, 17), "call"))
+    empty = Reminders(store.path.with_name("none.json"), clock)
+
+    def touched(*args, **options):
+        raise AssertionError("the file was looked at")
+
+    for name in ("open", "stat", "exists", "is_file"):
+        monkeypatch.setattr(f"pathlib.Path.{name}", touched)
+    assert [store.due(), empty.due()] == [[], []]
+
+
+def test_listing_the_next_three(store):
+    assert store.upcoming() == NONE
+    for hour, text in ((19, "c"), (17, "a"), (18, "b")):
+        store.add(Reminder(at(30, hour), text))
+
+    assert store.upcoming() == Outcome(
+        True, "Your reminders: today at 5:00 PM: a; today at 6:00 PM: b; today at 7:00 PM: c")
+    store.add(Reminder(at(31, 9), "d"))
+    store.add(Reminder(at(31, 10), "e"))
+    assert store.upcoming().reply.endswith("; today at 7:00 PM: c; and 2 more")
+
+
+def test_cancelling_the_one_added_last(store, path, clock):
+    assert store.cancel_last() == NONE
+    store.add(Reminder(at(31, 9), "first added"))
+    store.add(Reminder(at(30, 17), "added last"))
+
+    assert store.cancel_last() == Outcome(True, "Cancelled the reminder for today at 5:00 PM: added last")
+    assert Reminders(path, clock).upcoming().reply == "Your reminders: tomorrow at 9:00 AM: first added"
+
+
+def test_cancelling_all(store, path, clock):
+    assert store.cancel_all() == NONE
+    store.add(Reminder(at(30, 17), "a"))
+    assert store.cancel_all() == Outcome(True, "The reminder is cancelled")
+    store.add(Reminder(at(30, 17), "a"))
+    store.add(Reminder(at(30, 18), "b"))
+    assert store.cancel_all() == Outcome(True, "All reminders are cancelled")
+    assert Reminders(path, clock).upcoming() == NONE
+
+
+@pytest.mark.parametrize(
+    "reminder, problem",
+    [
+        (Reminder(at(30, 13), "late"), PAST),
+        (Reminder(NOW + timedelta(days=400), "far"), FAR),
+        (Reminder(at(30, 17), "x" * 201), LONG),
+        (Reminder(at(30, 17), " \n "), NO_TEXT),
+    ],
+)
+def test_the_store_keeps_to_the_limits(store, path, reminder, problem):
+    assert store.add(reminder) == problem
+    assert not path.exists()
+
+
+def test_a_time_that_has_only_just_passed_is_still_taken(store, clock):
+    assert store.add(Reminder(NOW - timedelta(seconds=2), "now")).ok
+    assert store.due() == ["Reminder: now"]
+
+
+def test_at_most_a_hundred(store):
+    for number in range(100):
+        assert store.add(Reminder(at(30, 17), str(number))).ok
+
+    assert store.add(Reminder(at(30, 17), "more")) == Outcome(False, "There are already 100 reminders")
+
+
+def fail(*args, **options):
+    raise OSError("disk full")
+
+
+def test_a_write_that_fails_is_said(store, path, clock, monkeypatch):
+    store.add(Reminder(at(30, 17), "kept"))
+    monkeypatch.setattr(reminders, "atomic_write", fail)
+
+    assert store.add(Reminder(at(30, 18), "lost")) == Outcome(False, "I couldn't save the reminder")
+    assert store.cancel_all() == Outcome(False, "I couldn't cancel the reminder")
+    assert store.cancel_last() == Outcome(False, "I couldn't cancel the reminder")
+    assert store.upcoming().reply == "Your reminders: today at 5:00 PM: kept"
+    clock.now = at(30, 19)  # still announced once, though the file cannot be changed
+    assert store.due() == ["Reminder for today at 5:00 PM: kept"]
+    assert store.due() == []
+
+
+DAMAGED = "Your reminders file was damaged, so I set it aside"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"{", b"", b"[]", b'{"reminders": 5}', b'{"other": []}', b"\xff\xfe", b"[" * 100_000, b" " * 2_000_000],
+)
+def test_a_damaged_file_is_set_aside_and_said(path, clock, content):
+    path.parent.mkdir()
+    path.write_bytes(content)
+
+    store = Reminders(path, clock)
+
+    assert store.due() == [DAMAGED]
+    assert store.due() == []
+    assert path.with_name("reminders.json.damaged").read_bytes() == content
+    assert store.add(Reminder(at(30, 17), "new")).ok
+
+
+def test_the_good_entries_of_a_damaged_file_are_kept(path, clock):
+    content = json.dumps({"reminders": [
+        {"due": "2026-12-30T17:00:00+00:00", "text": "good"},
+        {"due": "soon", "text": "bad time"},
+        {"due": "2026-12-30T17:00:00", "text": 5},
+        {"due": "0001-01-01T00:00:00+14:00", "text": "out of range"},
+        {"text": "no time"},
+        "nonsense",
+        {"due": "2026-12-30T18:00:00", "text": "no\nzone"},
+    ]})
+    path.parent.mkdir()
+    path.write_text(content)
+
+    store = Reminders(path, clock)
+
+    assert store.upcoming().reply == "Your reminders: today at 5:00 PM: good; today at 6:00 PM: no zone"
+    assert path.with_name("reminders.json.damaged").read_text() == content
+    assert Reminders(path, clock).upcoming() == store.upcoming()
+
+
+def test_an_earlier_set_aside_file_is_not_overwritten(path, clock):
+    path.parent.mkdir()
+    for content in ("one", "two", "three"):
+        path.write_text(content)
+        Reminders(path, clock)
+
+    assert [path.with_name(name).read_text() for name in (
+        "reminders.json.damaged", "reminders.json.damaged-2", "reminders.json.damaged-3"
+    )] == ["one", "two", "three"]
+
+
+def test_a_file_that_cannot_be_read_or_moved_is_left_alone(path, clock, monkeypatch):
+    path.parent.mkdir()
+    path.write_text("not json")
+    monkeypatch.setattr(reminders.os, "rename", fail)
+
+    store = Reminders(path, clock)
+
+    assert store.due() == ["I couldn't read your reminders"]
+    assert store.add(Reminder(at(30, 17), "new")) == Outcome(False, "I couldn't save the reminder")
+    assert store.upcoming() == Outcome(False, "I couldn't read your reminders")
+    assert store.cancel_all() == Outcome(False, "I couldn't read your reminders")
+    assert store.cancel_last() == Outcome(False, "I couldn't read your reminders")
+    assert path.read_text() == "not json"
+
+
+def test_something_that_is_no_file_does_not_stop_sarah(path, clock):
+    path.mkdir(parents=True)
+
+    store = Reminders(path, clock)
+
+    assert store.due() == ["I couldn't read your reminders"]
+    assert path.is_dir()
+
+
+def test_an_edit_by_hand_while_running_is_not_lost(store, path, clock):
+    store.add(Reminder(at(30, 17), "a"))
+    data = json.loads(path.read_text())
+    data["reminders"].append({"due": "2026-12-30T18:00:00+00:00", "text": "by hand"})
+    path.write_text(json.dumps(data))
+
+    store.add(Reminder(at(30, 19), "c"))
+
+    assert store.upcoming().reply == "Your reminders: today at 5:00 PM: a; today at 6:00 PM: by hand; today at 7:00 PM: c"
+
+
+def test_a_file_damaged_while_running_is_set_aside_before_the_next_write(store, path):
+    store.add(Reminder(at(30, 17), "a"))
+    path.write_text("oops, a typo")
+
+    assert store.add(Reminder(at(30, 19), "c")).ok
+    assert path.with_name("reminders.json.damaged").read_text() == "oops, a typo"
+    assert store.due() == [DAMAGED]
+
+
+def test_where_they_are_kept():
+    assert reminders.default_path().parts[-4:] == (".local", "share", "sarah", "reminders.json")

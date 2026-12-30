@@ -139,21 +139,20 @@ def read_number(words: Sequence[str], start: int = 0) -> tuple[Decimal, int] | N
 def in_half(time: TimeOfDay, half: str) -> TimeOfDay | None:
     """`time` in the "am", "pm" or "night" half of the day; None if it cannot be in it.
 
-    A time that already says which half is only checked against "am".
+    A time that already says which half is left as it is, or refused when that is the other one.
     """
     hour = time.hour
     if not half:
         return time
+    if time.exact:
+        wrong = (half == "am" and hour > 12) or (half == "pm" and hour == 0)
+        return None if wrong else time
     if half == "am":
-        if hour > 12:
-            return None
         hour %= 12
-    elif time.exact:
-        return time if time.hour else None if half == "pm" else time
     elif half == "pm":
         hour = hour % 12 + 12
     else:  # "at night": 12 is midnight, 1 to 4 the small hours
-        hour = 0 if hour == 12 else hour if hour < 5 else hour + 12 if hour < 12 else hour
+        hour = 0 if hour == 12 else hour if hour < 5 else hour + 12
     return TimeOfDay(hour, time.minute, True)
 
 
@@ -254,6 +253,8 @@ def read_time(words: Sequence[str], start: int = 0) -> tuple[TimeOfDay, int] | N
         if base is None:
             return None
     half, end = _half_after(words, end)
+    if half and 1 <= base.hour <= 12:
+        base = TimeOfDay(base.hour, base.minute, False)  # "05:30 PM" is not 5 in the morning
     time = in_half(base, half)
     if time is None:
         return None
