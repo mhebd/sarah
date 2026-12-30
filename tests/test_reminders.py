@@ -55,7 +55,8 @@ def at(day, hour, minute=0, month=12, year=2026):
         ("remind me to call Rahim at 17:30", at(30, 17, 30), "call Rahim"),
         ("remind me at 2 to eat", at(31, 14), "eat"),  # it is just 2, so the next time
         ("remind me at 9 to sleep", at(30, 21), "sleep"),
-        ("remind me at 12 to sleep", at(31, 0), "sleep"),  # midnight comes before noon tomorrow
+        ("remind me at 12 to sleep", at(31, 12), "sleep"),  # a bare 12 is noon, not midnight
+        ("remind me at quarter past 12 to eat", at(31, 12, 15), "eat"),
         ("remind me at 12 AM to sleep", at(31, 0), "sleep"),
         ("remind me at midnight to sleep", at(31, 0), "sleep"),
         ("remind me at noon to eat", at(31, 12), "eat"),
@@ -170,6 +171,7 @@ def test_reading_a_reminder(said, due, text):
         ("at 6", at(30, 3), at(30, 6)),
         ("at 6", at(30, 7), at(30, 18)),
         ("at 12", at(30, 9), at(30, 12)),
+        ("at 12", at(30, 20), at(31, 12)),
         ("at 12", at(30, 0, 30), at(30, 12)),
         ("at 12:30", at(30, 13), at(31, 12, 30)),
         ("tomorrow at 12 AM", at(30, 14), at(31, 0)),

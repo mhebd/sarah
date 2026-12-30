@@ -317,9 +317,9 @@ def _moments(day: date, time: TimeOfDay) -> list[datetime]:
     midnight = datetime.combine(day, datetime.min.time())
     if time.exact:
         return [midnight.replace(hour=time.hour, minute=time.minute)]
-    # without AM or PM: between 6 in the morning and the midnight that ends the day
-    minutes = ((hour * 60 + time.minute) or 24 * 60 for hour in (time.hour % 12, time.hour % 12 + 12))
-    return [midnight + timedelta(minutes=m) for m in sorted(minutes) if 6 * 60 <= m <= 24 * 60]
+    # without AM or PM: between 6 in the morning and midnight, so a bare 12 is noon
+    minutes = (hour * 60 + time.minute for hour in (time.hour % 12, time.hour % 12 + 12))
+    return [midnight + timedelta(minutes=m) for m in minutes if m >= 6 * 60]
 
 
 def _first_after(moments: list[datetime], now: datetime) -> datetime | None:
