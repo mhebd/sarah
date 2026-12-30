@@ -1,12 +1,15 @@
 """Websites, sums, notes, reminders and routines, from what was heard to what is done."""
 
+import subprocess
 from dataclasses import replace
 from datetime import datetime, timedelta
 
 import pytest
 
 from sarah.apps import App
+from sarah.audio import FRAME
 from sarah.config import Config
+from sarah.notes import Notes
 from sarah.reminders import Reminders
 from sarah.timers import Timers
 from test_assistant import CLAUDE, QUIET, TALK, WAKE, Fakes, Rig, Windows, command
@@ -213,3 +216,152 @@ def test_reminders_and_timers_that_end_together_share_one_sound(daily, clock, tm
 
     assert rig.chimes == 1 and rig.said == ["Your 5 second timer is done"]
     assert rig.reminded == [["Reminder for today at 10:01 AM: eat", "Reminder for today at 10:02 AM: sleep"]]
+
+
+class Opener:
+    """`gio open`, without opening anything."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, argv, **options):
+        self.calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+
+@pytest.fixture
+def noting(tmp_path):
+    fakes = Daily()
+    notes = Notes(tmp_path, lambda: NOW, run=Opener(), home=tmp_path)
+    fakes.actions = replace(fakes.actions, notes=notes)
+    return fakes
+
+
+def written(fakes):
+    path = fakes.actions.notes.path
+    return path.read_text() if path.exists() else ""
+
+
+def test_a_note_said_in_one_go(noting):
+    rig, _ = run("take a note buy Milk and eggs.", fakes=noting)
+
+    assert written(noting) == "- 2026-12-30 10:00: buy Milk and eggs\n"
+    assert rig.said == rig.opened == ["Noted: buy Milk and eggs"]
+    assert "Milk" not in " ".join(rig.events)
+
+
+def test_the_notes_are_opened(noting):
+    run("take a note x", fakes=noting)
+    rig, _ = run("open my notes", fakes=noting)
+    assert rig.said == rig.opened == ["Opening your notes"] and rig.launched == []
+    assert noting.actions.notes._run.calls == [["gio", "open", str(noting.actions.notes.path)]]
+
+
+def test_without_notes_there_is_nothing_to_open(noting):
+    rig, _ = run("open my notes", fakes=noting)
+    assert rig.said == ["There are no notes yet"] and rig.opened == []
+
+
+@pytest.mark.parametrize("said", ["take a note buy milk", "take a note", "open my notes"])
+def test_notes_have_their_switch(noting, said):
+    rig, _ = run(said, fakes=noting, config=Config(tasks={"notes": False}))
+    assert rig.said == ["Notes and reminders is turned off"] and rig.assistant.state == "idle"
+    assert written(noting) == ""
+
+
+class Dictation:
+    """SARAH just after "take a note", waiting for the note."""
+
+    def __init__(self, noting, heard="Buy milk and eggs.", **options):
+        self.noting, self.clips = noting, []
+
+        def transcribe_note(audio):
+            self.clips.append(len(audio) // FRAME)
+            return heard
+
+        self.rig = Rig(["Sarah, take a note."], actions=noting.actions, transcribe_note=transcribe_note, **options)
+        self.rig.feed(WAKE, *[TALK] * 5, *[QUIET] * 10)
+
+    def hear(self, *frames):
+        self.rig.feed(*frames)
+        return self
+
+
+def test_a_note_in_two_steps(noting):
+    d = Dictation(noting)
+    assert d.rig.said == ["Go ahead"] and d.rig.assistant.state == "dictating" and d.rig.flushes == 1
+
+    d.hear(*[QUIET] * 40, *[TALK] * 20, *[QUIET] * 24)  # a moment to think, then nearly 2 s of quiet
+    assert d.rig.assistant.state == "dictating" and written(noting) == ""
+    d.hear(QUIET)
+
+    assert written(noting) == "- 2026-12-30 10:00: Buy milk and eggs\n"
+    assert d.rig.said == ["Go ahead", "Noted: Buy milk and eggs"]
+    assert d.rig.assistant.state == "idle" and d.rig.flushes == 2
+    assert d.clips == [12 + 20 + 25]  # about a second of the quiet before it
+    assert len(d.rig.heard) == 1  # the note is not transcribed as a command
+    assert "milk" not in " ".join(d.rig.events)
+
+
+def test_a_pause_shorter_than_two_seconds_keeps_the_note_going(noting):
+    d = Dictation(noting).hear(*[TALK] * 10, *[QUIET] * 20, *[TALK] * 10, *[QUIET] * 20)
+    assert d.rig.assistant.state == "dictating"
+
+
+def test_sarahs_own_go_ahead_is_not_part_of_the_note(noting):
+    d = Dictation(noting).hear(*[TALK] * 4, *[QUIET] * 96)
+    assert d.clips == [] and d.rig.said == ["Go ahead", "I didn't hear a note"]
+
+
+@pytest.mark.parametrize("sounds", [[QUIET] * 100, [QUIET] * 20 + [TALK] * 2 + [QUIET] * 78])
+def test_nothing_said_within_eight_seconds(noting, sounds):
+    d = Dictation(noting).hear(*sounds[:99])
+    assert d.rig.assistant.state == "dictating"
+    d.hear(sounds[99])
+    assert d.rig.said == ["Go ahead", "I didn't hear a note"] and d.rig.assistant.state == "idle"
+    assert written(noting) == "" and d.clips == []
+
+
+def test_a_note_started_late_is_still_taken(noting):
+    d = Dictation(noting).hear(*[QUIET] * 95, *[TALK] * 20, *[QUIET] * 25)
+    assert d.rig.said[-1] == "Noted: Buy milk and eggs"
+
+
+def test_a_note_ends_after_a_minute(noting):
+    d = Dictation(noting).hear(*[TALK] * 749)
+    assert d.rig.assistant.state == "dictating"
+    d.hear(TALK)
+    assert d.rig.assistant.state == "idle" and d.rig.said[-1] == "Noted: Buy milk and eggs"
+    assert d.clips == [746]  # a minute of audio at most
+
+
+@pytest.mark.parametrize("heard", ["Never mind.", "nevermind", "Cancel.", "Sarah, cancel.", "Hey Sarah, never mind please"])
+def test_a_note_can_be_dropped(noting, heard):
+    d = Dictation(noting, heard).hear(*[TALK] * 10, *[QUIET] * 25)
+    assert d.rig.said == ["Go ahead", "OK, no note"] and written(noting) == ""
+
+
+@pytest.mark.parametrize(
+    "heard", ["cancel the gym membership", "never mind the bill, pay it", "tell Sarah cancel", "take a note"]
+)
+def test_only_the_whole_note_drops_it(noting, heard):
+    d = Dictation(noting, heard).hear(*[TALK] * 10, *[QUIET] * 25)
+    assert written(noting) == f"- 2026-12-30 10:00: {heard}\n"
+
+
+@pytest.mark.parametrize("heard", ["", " . ", "..."])
+def test_sounds_without_words_are_no_note(noting, heard):
+    d = Dictation(noting, heard).hear(*[TALK] * 10, *[QUIET] * 25)
+    assert d.rig.said == ["Go ahead", "I didn't hear a note"] and written(noting) == ""
+
+
+def test_nothing_is_announced_while_a_note_is_taken(noting, tmp_path, clock):
+    reminders = Reminders(tmp_path / "reminders.json", lambda: clock[0])
+    noting.actions = replace(noting.actions, reminders=reminders)
+    run("remind me in 1 minute to eat", fakes=noting)
+    d = Dictation(noting)
+    clock[0] += timedelta(minutes=5)
+    d.hear(*[TALK] * 30)
+    assert d.rig.reminded == []
+    d.hear(*[QUIET] * 25, *[QUIET] * SECOND)
+    assert d.rig.reminded == [["Reminder for today at 10:01 AM: eat"]]

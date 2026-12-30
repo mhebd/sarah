@@ -19,6 +19,7 @@ from sarah.config import (
 from sarah.enroll import run_training, wake_test
 from sarah.feedback import Feedback
 from sarah.listener import Listener
+from sarah.notes import Notes
 from sarah.reminders import Reminders
 from sarah.service import LOCK_PATH, install, install_menu_entry, listening_lock, ready_marker
 from sarah.speech import Speaker
@@ -116,7 +117,7 @@ def system_actions() -> Actions:
         quiet=desktop.do_not_disturb, screenshot=desktop.screenshot, lock=desktop.lock, time=facts.time_now,
         date=facts.date_today, battery=facts.battery, timers=Timers(), find_folder=folders.find,
         open_folder=folders.open_folder, open_website=websites.open_website,
-        reminders=Reminders(reminders.default_path()),
+        reminders=Reminders(reminders.default_path()), notes=Notes(),
     )
 
 
@@ -147,6 +148,7 @@ def listen(explain: bool) -> int:
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
         open_settings=lambda: launch(SETTINGS_APP), windows=Placer(), actions=system_actions(),
+        transcribe_note=lambda audio: transcriber.transcribe(audio, hint=False),
     )
     listening = f"Listening for: {', '.join(phrases)}. Press Ctrl+C to stop."
     try:

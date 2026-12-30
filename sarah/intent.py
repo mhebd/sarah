@@ -396,6 +396,16 @@ def _asked(words: list[str], said: str) -> Parsed:
     return command
 
 
+def is_dropped_note(text: str) -> bool:
+    """Whether what was said in place of a note takes the request back. Only as the whole of it."""
+    words = _words(text)
+    if words[:1] == ["hey"]:
+        words = words[1:]
+    if words[:1] and words[0] in WAKE_NAMES:
+        words = words[1:]
+    return _plain(words) in ("never mind", "nevermind", "cancel")
+
+
 def parse(text: str) -> Parsed:
     return _asked(*_after_name(text))
 

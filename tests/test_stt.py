@@ -39,6 +39,8 @@ def test_transcribe_runs_offline_and_joins_the_text(monkeypatch, tmp_path):
     dtype, peak, kwargs = seen["call"]
     assert dtype == np.float32 and peak == 0.5
     assert kwargs == {"language": "en", "beam_size": 5, "hotwords": "Sarah"}
+    transcriber.transcribe(np.array([0, 16384], dtype=np.int16), hint=False)  # a note: no words expected
+    assert seen["call"][2] == {"language": "en", "beam_size": 5, "hotwords": None}
 
 
 def test_real_model_hears_synthetic_speech(tmp_path):

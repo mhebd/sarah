@@ -26,11 +26,13 @@ class Transcriber:
         )
         self._hotwords = hotwords
 
-    def transcribe(self, audio: np.ndarray) -> str:
+    def transcribe(self, audio: np.ndarray, hint: bool = True) -> str:
+        """The words in `audio`, of any length. Without `hint` for free speech, such as a note:
+        the example commands could put their words into it."""
         segments, _ = self._model.transcribe(
             audio.astype(np.float32) / 32768.0,
             language="en",
             beam_size=5,
-            hotwords=self._hotwords,
+            hotwords=self._hotwords if hint else None,
         )
         return " ".join(segment.text.strip() for segment in segments).strip()

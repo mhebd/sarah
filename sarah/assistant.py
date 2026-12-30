@@ -16,10 +16,12 @@ from sarah.intent import (
     correction,
     has_wake_name,
     is_command,
+    is_dropped_note,
     is_settings_request,
     parse,
     phrase,
 )
+from sarah.notes import NOT_HEARD, Notes
 from sarah.outcome import Outcome
 from sarah.reminders import Reminder, Reminders
 from sarah.sums import answer
@@ -30,6 +32,13 @@ from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
 TIMER_CHECK_S = 1.0
+# a note said after "take a note"
+NOTE_START_S = 8.0  # nothing said by then: there is no note
+NOTE_SILENCE_S = 2.0  # quiet that ends it
+NOTE_LONGEST_S = 60.0
+NOTE_DEAF_S = 0.3  # the end of SARAH's own "Go ahead" may still be coming in
+NOTE_LEAD_S = 1.0  # quiet kept before the first words
+NOTE_SPEECH = 3  # frames of speech before a note counts as begun: a knock is not one
 # also what happens on the lock screen, where GNOME switches extensions off
 NO_EXTENSION = "I can't control windows right now. If the screen is not locked, run SARAH's install-service again, then log out and in"
 # commands on one app's window, or the one in use: the switch for each and the reply when it worked
@@ -49,6 +58,7 @@ SYSTEM_COMMANDS = {
     "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS,
     "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS, "sum": ANSWERS,
     "reminder": NOTES, "reminders": NOTES, "cancel_reminders": NOTES,
+    "note": NOTES, "open_notes": NOTES,
 }
 QUESTIONS = {"time", "date", "battery", "timer_left", "sum", "reminders"}  # their answers are always shown in a popup
 
@@ -72,6 +82,7 @@ class Actions:
     open_folder: Callable[[Folder], bool]
     open_website: Callable[[str], bool] | None = None  # in the default browser
     reminders: Reminders | None = None
+    notes: Notes | None = None
 
 
 def _frames(seconds: float) -> int:
@@ -84,7 +95,7 @@ class Assistant:
     def __init__(
         self, wake, is_speech, transcribe, find_app, launch, feedback, flush, config,
         report=lambda event: None, explain: bool = False, open_settings=lambda: False, windows=None,
-        actions: Actions | None = None,
+        actions: Actions | None = None, transcribe_note=None,
     ):
         self._windows = windows
         self._actions = actions
@@ -94,6 +105,8 @@ class Assistant:
         self._open_settings = open_settings
         self._is_speech = is_speech
         self._transcribe = transcribe
+        self._transcribe_note = transcribe_note or transcribe
+        self._note_next = False  # "Go ahead" has been said
         self._find_app = find_app
         self._launch = launch
         self._feedback = feedback
@@ -104,7 +117,7 @@ class Assistant:
         self._timeout = _frames(config.command_timeout_s)
         self._longest = _frames(config.max_command_s)
         self._preroll = RingBuffer(PREROLL_S)
-        self.state: Literal["idle", "capturing"] = "idle"
+        self.state: Literal["idle", "capturing", "dictating"] = "idle"
 
     def feed(self, frame: np.ndarray) -> None:
         speaking = self._is_speech(frame)
@@ -122,6 +135,10 @@ class Assistant:
                 self._audio = [self._preroll.get()]
                 self._elapsed = self._quiet = 0
                 self._fresh = True  # speech not yet transcribed
+            return
+
+        if self.state == "dictating":
+            self._take_note(frame, speaking)
             return
 
         self._audio.append(frame)
@@ -206,6 +223,46 @@ class Assistant:
             self._report("not a command")
             self._feedback.notify(f"Heard: {text}", teach=text)
         self._flush()  # drop what the microphone picked up while replying
+        if self._note_next:
+            self._await_note()
+        else:
+            self._finish()
+
+    def _await_note(self) -> None:
+        self._note_next = False
+        self._wake.reset()
+        self._preroll.clear()
+        self._audio = []
+        self._elapsed = self._quiet = self._spoken = 0
+        self.state = "dictating"
+
+    def _take_note(self, frame: np.ndarray, speaking: bool) -> None:
+        """One frame of a note: it needs no name, and ends with a longer quiet than a command."""
+        self._elapsed += 1
+        if self._elapsed <= _frames(NOTE_DEAF_S):
+            return
+        self._audio.append(frame)
+        self._quiet = 0 if speaking else self._quiet + 1
+        self._spoken += speaking
+        if self._spoken >= NOTE_SPEECH:
+            if self._quiet >= _frames(NOTE_SILENCE_S) or self._elapsed >= _frames(NOTE_LONGEST_S):
+                self._save_note(self._transcribe_note(np.concatenate(self._audio)))
+        elif self._elapsed >= _frames(NOTE_START_S) and not speaking:
+            self._save_note("")
+        elif not self._spoken:
+            del self._audio[: -_frames(NOTE_LEAD_S)]
+
+    def _save_note(self, text: str) -> None:
+        text = text.strip().rstrip(" .,;:")
+        if is_dropped_note(text):
+            self._report("the note was dropped")
+            self._feedback.say("OK, no note")
+        elif not any(character.isalnum() for character in text):
+            self._report("no note was heard")
+            self._feedback.say(NOT_HEARD.reply)
+        else:
+            self._tell("note", self._actions.notes.add(text))
+        self._flush()
         self._finish()
 
     def _is_app(self, name: str) -> bool:
@@ -414,6 +471,11 @@ class Assistant:
     def _system(self, command) -> None:
         if not self._allowed(SYSTEM_COMMANDS[command.kind]):
             return
+        if command.kind == "note" and not command.name:
+            self._report("taking a note")
+            self._feedback.say("Go ahead")
+            self._note_next = True
+            return
         actions = self._actions
         outcome = {
             "volume": lambda: actions.volume(command.option, command.amount),
@@ -435,9 +497,14 @@ class Assistant:
             "cancel_reminders": lambda: (
                 actions.reminders.cancel_all() if command.option == "all" else actions.reminders.cancel_last()
             ),
+            "note": lambda: actions.notes.add(command.name),
+            "open_notes": lambda: actions.notes.open(),
         }[command.kind]()
-        self._report(f"{command.kind}: {'done' if outcome.ok else 'not done'}")
-        if outcome.ok and command.kind not in QUESTIONS:
+        self._tell(command.kind, outcome)
+
+    def _tell(self, kind: str, outcome: Outcome) -> None:
+        self._report(f"{kind}: {'done' if outcome.ok else 'not done'}")
+        if outcome.ok and kind not in QUESTIONS:
             self._feedback.opened(outcome.reply)
         else:
             self._feedback.say(outcome.reply)
