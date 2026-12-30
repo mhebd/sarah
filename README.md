@@ -43,7 +43,7 @@ An app with unsaved work can still ask about it; SARAH never forces an app to en
 
 ## Everyday commands
 
-Each starts with "Hey Sarah, ...". "the", "my" and "please" may be added; otherwise say it as written, or nothing happens. Numbers may be said as words, up to a hundred.
+The **Commands** button in SARAH Settings lists all commands, old and new. Each starts with "Hey Sarah, ...". "the", "my" and "please" may be added; otherwise say it as written, or nothing happens. Numbers may be said as words, up to a hundred.
 
 | Say | What happens |
 |---|---|
@@ -71,7 +71,7 @@ While SARAH listens she shows an icon in the top bar, with "SARAH Settings…" a
 
 ## Settings window
 
-Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown after a command that worked, retrains your voice, turns tasks on or off and edits app nicknames. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
+Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown after a command that worked, retrains your voice, turns tasks on or off and edits app nicknames. The **Commands** button at the top lists every command, with what to say. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
 
 ## Voices
 

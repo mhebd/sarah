@@ -1,0 +1,62 @@
+"""An example of every command, for the "Commands" list in SARAH Settings."""
+
+# groups of (what to say, what it does)
+GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+    ("Apps and folders", (
+        ("Hey Sarah, open Files", "Opens any app in your app menu"),
+        ("Hey Sarah, open Downloads folder",
+         "Also Documents, Pictures, Music, Videos, Desktop and Home. The word “folder” is needed only if an app has that name"),
+        ("Hey Sarah, open SARAH Settings", "Opens this window"),
+        ("Hey Sarah, close Chrome", "Closes the window you used last, as clicking X does"),
+        ("Hey Sarah, close all Chrome windows", "Closes every window of the app"),
+    )),
+    ("Windows", (
+        ("Hey Sarah, minimize Chrome", "Hides the window you used last"),
+        ("Hey Sarah, maximize this window",
+         "“this window” is the one you are using. Also “make it bigger” or “make it full screen”"),
+        ("Hey Sarah, restore Chrome", "Brings back a minimized window, or undoes maximize"),
+        ("Hey Sarah, make this window smaller", "Back to its earlier size, or to no more than 60% of the screen"),
+        ("Hey Sarah, put Chrome on the left", "Gives it the left half of the screen. Also “put Chrome on the right”"),
+        ("Hey Sarah, switch to Chrome", "Brings an open app to the front. Also “go to Chrome”"),
+        ("Hey Sarah, show desktop", "Minimizes every window. Also “minimize all windows”"),
+    )),
+    ("Workspaces and displays", (
+        ("Hey Sarah, open Terminal on second workspace", "Opens it there and takes you to it"),
+        ("Hey Sarah, open Chrome on secondary display", "Opens it on your other screen"),
+        ("Hey Sarah, move Chrome to third workspace", "Moves it; you stay where you are"),
+        ("Hey Sarah, move this window to primary display", "Moves it to your main screen"),
+        ("Hey Sarah, go to second workspace", "Takes you there"),
+        ("Hey Sarah, go to next workspace", "Takes you one workspace on"),
+        ("Hey Sarah, go to previous workspace", "Takes you one workspace back"),
+    )),
+    ("Sound and media", (
+        ("Hey Sarah, volume up", "A step louder"),
+        ("Hey Sarah, volume down", "A step quieter"),
+        ("Hey Sarah, volume 50", "Sets the volume to 50 percent"),
+        ("Hey Sarah, mute", "Turns the sound off"),
+        ("Hey Sarah, unmute", "Turns the sound back on"),
+        ("Hey Sarah, play", "Starts the music or video again. Also “resume”"),
+        ("Hey Sarah, pause", "Pauses what is playing"),
+        ("Hey Sarah, next song", "Also “next video”"),
+        ("Hey Sarah, previous song", "Also “previous video”"),
+    )),
+    ("Screen and notifications", (
+        ("Hey Sarah, brightness up", "A step brighter"),
+        ("Hey Sarah, brightness down", "A step dimmer"),
+        ("Hey Sarah, brightness 70", "Sets the brightness to 70 percent"),
+        ("Hey Sarah, dark mode on", "Switches GNOME to its dark style"),
+        ("Hey Sarah, dark mode off", "Back to the light style. Also “light mode on”"),
+        ("Hey Sarah, do not disturb on", "No notification popups"),
+        ("Hey Sarah, do not disturb off", "Shows notification popups again"),
+        ("Hey Sarah, take a screenshot", "Saved in Pictures; the desktop asks your permission first"),
+        ("Hey Sarah, lock the screen", "Locks your computer"),
+    )),
+    ("Time, battery and timers", (
+        ("Hey Sarah, what time is it", "Tells you the time"),
+        ("Hey Sarah, what's the date", "Tells you the day and date"),
+        ("Hey Sarah, battery", "Tells you how full the battery is"),
+        ("Hey Sarah, set a timer for 10 minutes", "Also hours and seconds, up to 24 hours. She tells you when it ends"),
+        ("Hey Sarah, how much time is left", "For the timer ending first"),
+        ("Hey Sarah, cancel the timer", "Cancels every timer"),
+    )),
+)

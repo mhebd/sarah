@@ -26,4 +26,5 @@
 - Four Bangla voices; with one of them SARAH replies in Bangla (run `setup` once to download them).
 - Commands spoken with a Bangla accent are understood better, and "move to first workspace" moves the window in use.
 - Everyday commands: make a window smaller or full screen, put it on the left or right, switch to an app, show the desktop, change workspace, volume and mute, music and video players, brightness, dark mode, do not disturb, screenshot, lock, time, date, battery, timers, and your own folders (run `install-service` again, then log out and in, for the new extension).
+- A "Commands" button in SARAH Settings shows an example of every command.
 - SARAH Settings has switches for "Volume and media", "Screen and notifications" and "Time, battery and timers", and "Move windows" is now "Move and switch windows".

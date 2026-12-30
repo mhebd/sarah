@@ -11,6 +11,7 @@ from gi.repository import Adw, Gtk
 from sarah.apps import App
 from sarah.config import load_config
 from sarah.enroll import TrainingResult
+from sarah.examples import GROUPS
 from sarah.service import ServiceError, Status
 from sarah.settings_model import SettingsModel
 from sarah.settings_window import build_window
@@ -306,3 +307,49 @@ def test_opening_popup_switch(tmp_path):
     assert rig.saved().popup_on_open is False
     rig.wait()
     assert rig.service.calls == ["restart"]
+
+
+def descendants(widget):
+    child = widget.get_first_child()
+    while child:
+        yield child
+        yield from descendants(child)
+        child = child.get_next_sibling()
+
+
+def test_the_commands_button_is_in_the_header_bar(tmp_path):
+    window = Rig(tmp_path).window
+    header = next(w for w in descendants(window) if isinstance(w, Adw.HeaderBar))
+    assert window.commands_button in descendants(header)
+    assert window.commands_button.get_label() == "Commands"
+
+
+def test_the_commands_button_lists_every_example(tmp_path):
+    window = Rig(tmp_path).window
+    window.commands_button.emit("clicked")
+    listed = [(row.get_title(), row.get_subtitle()) for row in window.command_rows]
+    assert listed == [row for _, rows in GROUPS for row in rows]
+    assert all(row.get_focusable() and not row.get_use_markup() for row in window.command_rows)
+    dialog = window.commands_dialog
+    assert dialog.get_title() == "Commands" and dialog.get_can_close()  # so Escape closes it
+    scroller = next(w for w in descendants(dialog.get_child()) if isinstance(w, Gtk.ScrolledWindow))
+    assert window.command_rows[-1] in descendants(scroller)
+
+
+def test_commands_can_be_read_with_the_settings_disabled(tmp_path):
+    window = Rig(tmp_path, "voise = true\n").window  # a damaged file
+    assert not window.speak.is_sensitive() and window.commands_button.is_sensitive()
+    window.show_commands()
+    assert len(window.command_rows) > 30
+
+
+def test_reading_commands_leaves_a_retraining_alone(tmp_path):
+    held = []
+    rig = Rig(tmp_path, background=lambda work, done: held.append((work, done)))
+    rig.window.start_retraining()
+    training = rig.window._training_dialog
+    assert rig.window.commands_button.is_sensitive()
+    rig.window.show_commands()
+    rig.window.commands_dialog.force_close()
+    assert rig.retraining.log == [] and rig.window._training_dialog is training
+    assert not rig.window.speak.is_sensitive() and rig.window._training

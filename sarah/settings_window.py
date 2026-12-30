@@ -11,6 +11,7 @@ from gi.repository import Adw, GLib, Gtk
 
 from sarah import service as sarah_service
 from sarah.config import ConfigError
+from sarah.examples import GROUPS
 from sarah.settings_model import Debouncer, SettingsModel, offset_for, position_for
 from sarah.replies import TEST_SENTENCES
 from sarah.speech import Speaker
@@ -75,6 +76,8 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.last_message = ""
         self.choice_dialog = None
         self._training_dialog = None
+        self.commands_dialog = None
+        self.command_rows: list[Adw.ActionRow] = []
         self._build()
         self.connect("close-request", lambda _: self._on_close())
         # open with nothing selected: a stray Space must not switch the microphone
@@ -154,10 +157,33 @@ class SettingsWindow(Adw.ApplicationWindow):
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(self.banner)
         content.append(self._toasts)
+        # in the header bar, so that it is in view however far the page is scrolled, and never disabled
+        self.commands_button = _button("Commands", self.show_commands, tooltip_text="What you can say")
+        header = Adw.HeaderBar()
+        header.pack_start(self.commands_button)
         view = Adw.ToolbarView()
-        view.add_top_bar(Adw.HeaderBar())
+        view.add_top_bar(header)
         view.set_content(content)
         self.set_content(view)
+
+    # the list of commands
+
+    def show_commands(self) -> None:
+        page = Adw.PreferencesPage()
+        self.command_rows = []
+        for title, rows in GROUPS:
+            group = Adw.PreferencesGroup(title=title)
+            for said, does in rows:
+                row = _row(Adw.ActionRow, said, does)
+                self.command_rows.append(row)
+                group.add(row)
+            page.add(group)
+        view = Adw.ToolbarView()
+        view.add_top_bar(Adw.HeaderBar())
+        view.set_content(page)
+        self.commands_dialog = Adw.Dialog(title="Commands", content_width=520, content_height=640, child=view)
+        if self.get_visible():
+            self.commands_dialog.present(self)
 
     # showing
 

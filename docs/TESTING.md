@@ -58,6 +58,7 @@ None published. Record your own checks here:
 4. Change a setting six times in a row: SARAH is still listening.
 5. Retrain your voice from the window.
 6. Say "Sarah, open SARAH Settings".
+7. Press "Commands": every command is listed; it scrolls with the wheel and the arrow keys, and Escape closes it.
 
 ## Tray and microphone icon (by hand)
 

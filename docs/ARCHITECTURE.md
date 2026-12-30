@@ -99,6 +99,7 @@ The window is a separate program; SARAH does not need it to run. It writes `~/.c
 |---|---|
 | `settings_window.py` | draws the window and forwards; no rules of its own |
 | `settings_model.py` | what the window shows and saves; the restart delay |
+| `examples.py` | an example of every command, shown by the "Commands" button; a test parses each one |
 | `service.py` | the login service, menu entry, listening lock and ready marker |
 | `trainer.py` | retraining that keeps the old voice until the new one is accepted |
 | `voices.py`, `speech.py` | the Piper voices, seven English and four Bangla (one shared model): download once, speak from memory |
