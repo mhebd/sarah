@@ -564,6 +564,41 @@ def test_so_does_a_nickname():
     assert rig.launched == [YOUTUBE] and fakes.calls == []
 
 
+SPOTIFY = App("spotify.desktop", "Spotify")
+
+
+@pytest.mark.parametrize("said", ["open my music", "open the my music please"])
+def test_a_nickname_with_exactly_the_words_said_wins_over_the_folder(said):
+    fakes = Fakes()
+    rig = command(
+        [f"Sarah {said}"], actions=fakes.actions, apps={"my music": SPOTIFY},
+        config=Config(aliases={"my music": SPOTIFY.id}),
+    )
+    assert rig.launched == [SPOTIFY] and fakes.calls == []
+
+
+def test_so_does_an_app_of_exactly_those_words():
+    fakes = Fakes()
+    mine = App("my.music.desktop", "My Music")
+    rig = command(["Sarah open my music"], actions=fakes.actions, apps={"my music": mine})
+    assert rig.launched == [mine] and fakes.calls == []
+
+
+def test_without_my_the_nickname_with_my_leaves_the_folder():
+    fakes = Fakes()
+    command(["Sarah open music"], actions=fakes.actions, config=Config(aliases={"my music": SPOTIFY.id}))
+    assert fakes.calls == [("open_folder", "Music")]
+
+
+@pytest.mark.parametrize("apps,config", [
+    ({"music": MUSIC}, Config()),
+    ({"music": SPOTIFY}, Config(aliases={"music": SPOTIFY.id})),
+])
+def test_my_does_not_hide_an_app_or_nickname_from_being_found(apps, config):
+    rig = command(["Sarah open my music"], actions=Fakes().actions, apps=apps, config=config)
+    assert rig.launched == [apps["music"]] and rig.said == [f"Opening {apps['music'].name}"]
+
+
 def test_the_folder_wins_over_an_app_with_only_part_of_the_name():
     fakes = Fakes()
     rig = command(["Sarah open music"], actions=fakes.actions, apps={"music": YOUTUBE})

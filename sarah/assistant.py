@@ -187,10 +187,13 @@ class Assistant:
         return app
 
     def _open(self, command) -> None:
+        name = command.name
         # with a workspace or display asked for, it is an app: folder windows are not placed
-        if self._actions and not (command.workspace or command.display) and self._as_folder(command.name):
-            return
-        app = self._find(command.name)
+        if self._actions and not (command.workspace or command.display):
+            name = self._unless_folder(name)
+            if name is None:
+                return
+        app = self._find(name)
         if app is None:
             return
         placing = bool(command.workspace or command.display)
@@ -222,31 +225,36 @@ class Assistant:
             self._report("could not place the window")
             self._feedback.say(problem)
 
-    def _as_folder(self, said: str) -> bool:
-        """Open the folder meant by `said`; False if an app is meant."""
+    def _is_called(self, words: str) -> bool:
+        """Whether an app has exactly this name or nickname."""
+        app = self._find_app(words, True)
+        nicknames = {clean_name(nickname.casefold()) for nickname in self._config.aliases}
+        return bool(app) and (app.name.casefold() == words or words in nicknames)
+
+    def _unless_folder(self, said: str) -> str | None:
+        """Open the folder meant by `said` and return None, or return the app name to look for."""
         name = said.removeprefix("my ")
         asked = name.endswith(" folder")
         name = name.removesuffix(" folder")
         if not is_folder_name(name):
-            return False
-        if not asked:  # an app of exactly that name, or one nicknamed so, comes first
-            app = self._find_app(name, True)
-            nicknames = {clean_name(nickname.casefold()) for nickname in self._config.aliases}
-            if app and (app.name.casefold() == name or name in nicknames):
-                return False
+            return said
+        if self._is_called(said):  # as said, "my" and all
+            return said
+        if not asked and self._is_called(name):
+            return name
         folder = self._actions.find_folder(name)
         if folder is None:
-            if asked:
-                self._report("no such folder")
-                self._feedback.say(f"I couldn't find {name}")
-            return asked
-        if self._actions.open_folder(folder):
+            if not asked:
+                return name
+            self._report("no such folder")
+            self._feedback.say(f"I couldn't find {name}")
+        elif self._actions.open_folder(folder):
             self._report(f"opening {folder.name}")
             self._feedback.opened(f"Opening {folder.name}")
         else:
             self._report(f"could not open {folder.name}")
             self._feedback.say(f"I couldn't open {folder.name}")
-        return True
+        return None
 
     def _means_no_app(self, command) -> bool:
         """"go to" something that is no app is talk, not a command."""
