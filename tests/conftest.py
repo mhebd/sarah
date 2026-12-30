@@ -7,7 +7,7 @@ import pytest
 import sarah.__main__ as cli
 
 # programs that would change this computer, or be seen or heard on it
-REAL_PROGRAMS = {"wpctl", "canberra-gtk-play", "notify-send", "spd-say", "gtk-launch", "systemctl", "gnome-extensions", "gsettings", "setpriv"}
+REAL_PROGRAMS = {"wpctl", "canberra-gtk-play", "notify-send", "spd-say", "gtk-launch", "gio", "systemctl", "gnome-extensions", "gsettings", "setpriv"}
 
 
 class RealDesktop(BaseException):
@@ -15,9 +15,14 @@ class RealDesktop(BaseException):
 
 
 @pytest.fixture(autouse=True)
-def nothing_real(monkeypatch, tmp_path):
-    """No test may touch the real desktop, the real runtime folder or the network."""
+def nothing_real(monkeypatch, tmp_path, tmp_path_factory):
+    """No test may touch the real desktop, the real runtime folder, home folder or the network."""
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "runtime"))
+    home = tmp_path_factory.mktemp("home")  # outside tmp_path, which some tests list
+    monkeypatch.setenv("HOME", str(home))
+    (home / "Documents").mkdir()
+    # GLib remembers the real Documents folder, so HOME alone would not move it
+    monkeypatch.setattr("sarah.notes.documents_folder", lambda: home / "Documents")
 
     class Popen(subprocess.Popen):
         def __init__(self, args, *rest, **options):

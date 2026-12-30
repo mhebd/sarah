@@ -37,3 +37,4 @@
 - Corrections: when SARAH mishears a phrase, she can be told which command was meant (a `[corrections]` table in your settings).
 - A "Corrections" list in SARAH Settings; `python -m sarah settings --teach=TEXT` opens it with the phrase filled in.
 - A "Teach" button on the popup that shows what was heard, opening SARAH Settings with the phrase filled in.
+- Folders, websites and notes open with `gio`; what the opened app prints no longer goes into SARAH's log, as it can hold addresses.

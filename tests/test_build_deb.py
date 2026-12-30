@@ -132,7 +132,7 @@ def test_control_file_requires_the_system_parts(tmp_path):
     assert fields["Architecture"] == "amd64"
     depends = fields["Depends"].split(", ")
     for name in ("python3.12", "python3 (<< 3.13)", "python3-gi", "libportaudio2", "python3-certifi",
-                 "gir1.2-ayatanaappindicator3-0.1", "libnotify-bin", "speech-dispatcher"):
+                 "gir1.2-ayatanaappindicator3-0.1", "libnotify-bin", "speech-dispatcher", "libglib2.0-bin"):
         assert name in depends
     assert int(fields["Installed-Size"]) >= 0
     assert "@" not in fields["Maintainer"].replace("noreply@localhost", "")  # no one's address

@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from sarah.apps import can_be_heard, spoken_name
 from sarah.intent import Refused
+from sarah.outcome import open_uri
 
 MAX_URL = 2000  # characters
 MAX_NAME = 50
@@ -119,15 +120,7 @@ def find_website(said: str, websites: Mapping[str, str]) -> tuple[str, str] | No
     return None
 
 
-def _launch_uri(url: str) -> bool:
-    from gi.repository import Gio
-
-    # as folders are opened: the desktop's default browser, started without a shell and without
-    # waiting for it, and the address handed over as data rather than as part of a command line
-    return Gio.AppInfo.launch_default_for_uri(url, None)
-
-
-def open_website(address: str, launch: Callable[[str], bool] = _launch_uri) -> bool:
+def open_website(address: str, launch: Callable[[str], bool] = open_uri) -> bool:
     """Open the address in the default browser; False if it may not or could not be opened."""
     try:
         return bool(launch(clean_url(address)))

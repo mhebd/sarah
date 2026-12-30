@@ -4,6 +4,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from sarah.outcome import open_uri
+
 
 @dataclass(frozen=True)
 class Folder:
@@ -62,13 +64,7 @@ def find(name: str, special=_special_dir, is_dir=os.path.isdir) -> Folder | None
     return Folder(label, path)
 
 
-def _launch_uri(uri: str) -> bool:
-    from gi.repository import Gio
-
-    return Gio.AppInfo.launch_default_for_uri(uri, None)
-
-
-def open_folder(folder: Folder, launch=_launch_uri) -> bool:
+def open_folder(folder: Folder, launch=open_uri) -> bool:
     try:
         path = Path(folder.path)
         return path.is_dir() and bool(launch(path.as_uri()))

@@ -1,5 +1,6 @@
-"""What an everyday action reports back, and the D-Bus call those actions share."""
+"""What an everyday action reports back, and the D-Bus and opening calls those actions share."""
 
+import subprocess
 from dataclasses import dataclass
 
 
@@ -7,6 +8,17 @@ from dataclasses import dataclass
 class Outcome:
     ok: bool
     reply: str  # in English; see sarah/replies.py for the Bangla
+
+
+def open_uri(uri: str, run=subprocess.run) -> bool:
+    """Open a folder or a web address with its default app; False if it could not.
+
+    What that app prints goes nowhere: it can hold addresses, and SARAH's output is logged.
+    """
+    result = run(
+        ["gio", "open", uri], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
+    )
+    return result.returncode == 0
 
 
 def dbus_call(

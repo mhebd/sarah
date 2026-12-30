@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from sarah import folders
-from sarah.outcome import Outcome
+from sarah.outcome import Outcome, open_uri
 
 FILE_NAME = "SARAH notes.md"
 NOT_HEARD = Outcome(False, "I didn't hear a note")
@@ -104,9 +104,7 @@ class Notes:
             path = self.path
             if not path.is_file():
                 return NONE
-            result = self._run(
-                ["gio", "open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10,
-            )
+            opened = open_uri(str(path), run=self._run)
         except (OSError, subprocess.TimeoutExpired):
             return NOT_OPENED
-        return Outcome(True, "Opening your notes") if result.returncode == 0 else NOT_OPENED
+        return Outcome(True, "Opening your notes") if opened else NOT_OPENED

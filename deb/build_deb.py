@@ -36,7 +36,7 @@ FROM_SYSTEM = {  # libraries the virtualenv takes from the system, and their apt
 }
 APT_DEPENDS = [
     PYTHON, "python3 (<< 3.13)", "python3-gi", "libportaudio2", "espeak-ng",
-    "speech-dispatcher", "libnotify-bin", "libgtk-3-bin", "gir1.2-gtk-4.0",
+    "speech-dispatcher", "libnotify-bin", "libgtk-3-bin", "libglib2.0-bin", "gir1.2-gtk-4.0",
     "gir1.2-adw-1 (>= 1.5)", "gir1.2-gtk-3.0", "gir1.2-ayatanaappindicator3-0.1",
 ]
 CONTROL = """\
