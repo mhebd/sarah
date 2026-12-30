@@ -93,8 +93,17 @@ def _does_something(command: Parsed, find_app: FindApp, websites: Mapping[str, s
     return command.kind not in _NAMED or _is_there(command, find_app, websites, exact=True)
 
 
-def _phrase(typed: str, find_app: FindApp, websites: Mapping[str, str]) -> str:
-    """The phrase to watch for, or `Refused`."""
+def _is_fixed(command: Parsed) -> bool:
+    """A command that means the same whatever is installed, such as "mute"."""
+    return is_command(command, lambda name: False) and (command.kind not in _NAMED or command.name in THIS_WINDOW)
+
+
+def _phrase(typed: str, find_app: FindApp, websites: Mapping[str, str], new: bool = False) -> str:
+    """The phrase to watch for, or `Refused`.
+
+    A `new` one may not be anything SARAH already does. One already saved stays the user's own,
+    even if an app of that name is installed later; only a fixed command is not given up to it.
+    """
     rest = _LEADING_NAME.sub("", typed, count=1)
     if has_wake_name(rest):
         raise Refused("Leave “Sarah” out of the phrase.")
@@ -105,7 +114,8 @@ def _phrase(typed: str, find_app: FindApp, websites: Mapping[str, str]) -> str:
         raise Refused("Type what you will say, such as “start work”.")
     if len(said) > MAX_PHRASE:
         raise Refused("That phrase is too long.")
-    if _does_something(parse(_as_heard(said)), find_app, websites):
+    command = parse(_as_heard(said))
+    if _does_something(command, find_app, websites) if new else _is_fixed(command):
         raise Refused(f"“{said}” already does something. Choose another phrase.")
     return said
 
@@ -155,7 +165,8 @@ def check_routine(
     `routines` are those saved already; `replaces` is the one being edited, if any.
     """
     others = {name for name in routines if name != replaces}
-    said = _phrase(said, find_app, websites)
+    new = replaces is None or _key(replaces) != _key(said)  # an edit may keep its phrase
+    said = _phrase(said, find_app, websites, new)
     taken = {_key(name) for name in others}
     if said in taken:
         raise Refused(f"There is already a routine for “{said}”. Edit that one.")

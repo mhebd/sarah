@@ -179,7 +179,6 @@ def test_a_routine_that_closes_something_says_so():
         ("Sarah start working", {"start work": ["mute"]}),
         ("Sarah start work now", {"start work": ["mute"]}),
         ("Sarah mute", {"mute": ["pause"]}),  # written by hand: it already does something
-        ("Sarah open chrome", {"open chrome": ["pause"]}),
         ("Sarah start work", {"start work": []}),
         ("Sarah start work", {"start work": ["", " "]}),
         ("Sarah start work", {"start work": ["mute"] * 11}),
@@ -228,3 +227,38 @@ def test_what_a_correction_may_not_do_with_a_routine(heard, understand, reason):
     saved = {"start work": WORK, "good night": ["close chrome"]}
     with pytest.raises(Refused, match=reason):
         correction_to_routine(heard, understand, saved, find_app, SITES)
+
+
+INSTALLED_LATER = APPS + [App("sesame.desktop", "Sesame")]
+
+
+def find_later(name, exact=False):
+    return match_app(name, INSTALLED_LATER, {}, 0.75, exact)
+
+
+@pytest.mark.parametrize("phrase", ["open sesame", "open chrome", "open youtube", "close terminal"])
+def test_a_phrase_keeps_working_when_an_app_has_that_name(phrase):
+    """It is the user's own phrase; only saving a new one refuses it."""
+    routine = find_routine(f"Sarah {phrase}", {phrase: ["pause"]}, find_later, SITES)
+    assert [step.said for step in routine.steps] == ["pause"]
+    assert load_routine(phrase, ["pause"], {}, find_later, SITES).skipped == ()
+
+
+@pytest.mark.parametrize(
+    "phrase",
+    ["mute", "lock the screen", "volume 30", "show desktop", "close this window", "what time is it",
+     "go to next workspace", "open my notes", "take a note", "remind me at 5 to eat", "what is 5 plus 5",
+     "move this window to second workspace"],
+)
+def test_a_fixed_command_written_by_hand_is_still_a_command(phrase):
+    assert find_routine(f"Sarah {phrase}", {phrase: ["pause"]}, find_later, SITES) is None
+    with pytest.raises(Refused, match="already does something"):
+        load_routine(phrase, ["pause"], {}, find_later, SITES)
+
+
+def test_a_routine_whose_name_an_app_has_since_taken_can_still_be_edited():
+    saved = {"open sesame": ["mute"]}
+    assert check_routine("open sesame", ["pause"], saved, find_later, SITES, replaces="open sesame")[1] == ["pause"]
+    for replaces in (None, "good night"):
+        with pytest.raises(Refused, match="already does something"):
+            check_routine("open sesame", ["pause"], {}, find_later, SITES, replaces=replaces)
