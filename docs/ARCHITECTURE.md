@@ -12,7 +12,7 @@ mic 16 kHz -> wake match -> record until silence -> speech to text
 
 Only the wake match runs all the time. Speech to text runs after a wake.
 
-A wake is only a first guess. SARAH acts only if the transcribed words include "Sarah" and a command, so the wake match can be forgiving. Speech to text is given one example sentence as a hint; a list of installed app names was tried and made recognition worse.
+A wake is only a first guess. SARAH acts only if the transcribed words include "Sarah" and a command, so the wake match can be forgiving. Speech to text is given a few example commands as a hint; a list of installed app names was tried and made recognition worse.
 
 ## States
 

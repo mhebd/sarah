@@ -11,8 +11,8 @@ from sarah.config import MODELS_DIR
 from sarah.stt import HINT, Transcriber
 
 
-def test_hint_shows_the_shape_of_a_command():
-    for word in ("Sarah", "open", "launch", "start", "Claude"):
+def test_hint_shows_each_kind_of_command():
+    for word in ("Sarah", "open", "close", "maximize", "minimize", "restore", "move", "first workspace"):
         assert word in HINT
 
 

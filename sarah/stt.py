@@ -4,9 +4,13 @@ from pathlib import Path
 
 import numpy as np
 
-# An example of what to expect. Measured on computer voices, this beat a list of the
-# installed app names by a wide margin, which confused the recogniser.
-HINT = "Hey Sarah, open Claude. Sarah, launch Chrome. Hey Sarah, start Settings."
+# Examples of what to expect, not a list of app names: on computer voices such a list
+# confused the recogniser and did far worse than an example. Window commands are among
+# the examples because they were then heard better when spoken with a Bangla accent.
+HINT = (
+    "Hey Sarah, open Claude. Sarah, close Chrome. Hey Sarah, maximize Terminal. "
+    "Sarah, minimize this window. Hey Sarah, restore Files. Sarah, move this window to first workspace."
+)
 
 
 class Transcriber:
