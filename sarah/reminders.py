@@ -275,7 +275,11 @@ def _last_when(words: list[str], first: int) -> tuple[_When, int] | None:
         for start in range(first, end):
             found = _when(words[:end], start)
             if found and found[1] == end:
-                if found[0].bare and start and words[start - 1] in _IN_THE_TEXT:
+                # as is a time without "at" after "to", or after "to tomorrow" and the like
+                day_in_text = start > 1 and words[start - 1] in ("today", "tonight", "tomorrow")
+                if found[0].bare and start and (
+                    words[start - 1] in _IN_THE_TEXT or (day_in_text and words[start - 2] in _BEFORE_A_DAY_IN_THE_TEXT)
+                ):
                     return None
                 return found[0], start
         shorter = _without_politeness(words, end)
