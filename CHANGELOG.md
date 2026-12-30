@@ -40,3 +40,4 @@
 - Folders, websites and notes open with `gio`; what the opened app prints no longer goes into SARAH's log, as it can hold addresses.
 - Websites: "open YouTube" opens a site from your own list in your browser.
 - Sums: "what is 15 percent of 2400" is worked out and said; the switch "Time, battery and timers" is now "Time, battery, timers and sums".
+- Reminders: "remind me at 5 to call Rahim", listed and cancelled by voice; when due, a sound, a spoken reply and a popup that stays until closed. A new switch, "Notes and reminders".

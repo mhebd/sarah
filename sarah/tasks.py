@@ -19,7 +19,8 @@ WINDOW_SIZE = Task("window_size", "Minimize and maximize", "Minimizing and maxim
 SOUND = Task("sound", "Volume and media", "Volume and media is turned off")
 DESKTOP = Task("desktop", "Screen and notifications", "Screen and notifications is turned off")
 ANSWERS = Task("answers", "Time, battery, timers and sums", "Time, battery, timers and sums is turned off")
-TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, ANSWERS)
+NOTES = Task("notes", "Notes and reminders", "Notes and reminders is turned off")
+TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, ANSWERS, NOTES)
 
 
 def is_on(config: Config, task: Task) -> bool:

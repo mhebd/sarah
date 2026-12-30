@@ -533,6 +533,10 @@ class Reminders:
         self._seen = self._signature()
         return True
 
+    def read(self, said: str) -> Reminder | Outcome | None:
+        """`read_reminder` by this clock."""
+        return read_reminder(said, self._now())
+
     def add(self, reminder: Reminder) -> Outcome:
         self._refresh()
         now, due, text = self._now(), reminder.due.timestamp(), _clean(reminder.text)

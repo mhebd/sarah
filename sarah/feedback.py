@@ -6,6 +6,8 @@ from sarah.replies import in_language
 
 # for an ended timer, as the voice may be off; fixed arguments only
 CHIME = ["canberra-gtk-play", "--id=alarm-clock-elapsed"]
+OWN_POPUPS = 5  # more reminders than this at once share one popup
+SPOKEN = 4  # and more than this are not all read out
 
 
 class Feedback:
@@ -43,6 +45,17 @@ class Feedback:
         if self._popup_on_open:
             self.notify(message)
         self._voiced(message)
+
+    def remind(self, messages: list[str]) -> None:
+        """Reminders that are due: popups that stay until closed, shown whether or not the voice is on."""
+        shown = [in_language(self._language, message) for message in messages]
+        for body in shown if len(shown) <= OWN_POPUPS else ["\n".join(shown)]:
+            self._call(["notify-send", "--app-name=SARAH", "--urgency=critical", "--", "SARAH", body])
+        if len(messages) > SPOKEN:  # reading them all out would keep SARAH busy for minutes
+            left = len(messages) - (SPOKEN - 1)
+            messages = [*messages[: SPOKEN - 1], f"{left} more reminders are on the screen"]
+        for message in messages:
+            self._voiced(message)
 
     def chime(self) -> None:
         self._call(CHIME)

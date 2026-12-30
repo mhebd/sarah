@@ -21,8 +21,9 @@ from sarah.intent import (
     phrase,
 )
 from sarah.outcome import Outcome
+from sarah.reminders import Reminder, Reminders
 from sarah.sums import answer
-from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
+from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, NOTES, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
 from sarah.timers import Timers
 from sarah.websites import asks_for_website, find_website
 from sarah.windows import WindowsUnavailable
@@ -47,8 +48,9 @@ SYSTEM_COMMANDS = {
     "brightness": DESKTOP, "dark_mode": DESKTOP, "quiet": DESKTOP, "screenshot": DESKTOP, "lock": DESKTOP,
     "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS,
     "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS, "sum": ANSWERS,
+    "reminder": NOTES, "reminders": NOTES, "cancel_reminders": NOTES,
 }
-QUESTIONS = {"time", "date", "battery", "timer_left", "sum"}  # their answers are always shown in a popup
+QUESTIONS = {"time", "date", "battery", "timer_left", "sum", "reminders"}  # their answers are always shown in a popup
 
 
 @dataclass(frozen=True)
@@ -69,6 +71,7 @@ class Actions:
     find_folder: Callable[[str], Folder | None]
     open_folder: Callable[[Folder], bool]
     open_website: Callable[[str], bool] | None = None  # in the default browser
+    reminders: Reminders | None = None
 
 
 def _frames(seconds: float) -> int:
@@ -85,7 +88,7 @@ class Assistant:
     ):
         self._windows = windows
         self._actions = actions
-        self._unchecked = 0  # idle frames since the timers were last looked at
+        self._unchecked = 0  # idle frames since the timers and reminders were last looked at
         self._wake = wake
         self._config = config
         self._open_settings = open_settings
@@ -109,7 +112,7 @@ class Assistant:
             self._unchecked += 1
             if self._unchecked >= _frames(TIMER_CHECK_S):
                 self._unchecked = 0
-                if self._announce_timers():
+                if self._announce():
                     return
             self._preroll.add(frame)
             phrase = self._wake.process(frame, speaking)
@@ -134,15 +137,25 @@ class Assistant:
             self._report("no command followed")
             self._finish()
 
-    def _announce_timers(self) -> bool:
-        """Say which timers have ended, with a sound as the voice may be off."""
-        ended = self._actions.timers.due() if self._actions else []
-        if not ended:
+    def _announce(self) -> bool:
+        """Say which timers have ended and which reminders are due, with a sound as the voice may be off.
+
+        Looked at only between commands, and whatever the switches say: they were set while on.
+        """
+        if not self._actions:
             return False
-        self._report("a timer ended")
+        ended = self._actions.timers.due()
+        due = self._actions.reminders.due() if self._actions.reminders else []
+        if not (ended or due):
+            return False
         self._feedback.chime()
-        for message in ended:
-            self._feedback.say(message)
+        if ended:
+            self._report("a timer ended")
+            for message in ended:
+                self._feedback.say(message)
+        if due:
+            self._report("a reminder is due")
+            self._feedback.remind(due)
         self._flush()  # SARAH must not hear herself
         self._finish()
         return True
@@ -394,6 +407,10 @@ class Assistant:
             self._report(reply[0].lower() + reply[1:])
             self._feedback.opened(reply)
 
+    def _remind(self, said: str) -> Outcome:
+        found = self._actions.reminders.read(said)
+        return self._actions.reminders.add(found) if isinstance(found, Reminder) else found
+
     def _system(self, command) -> None:
         if not self._allowed(SYSTEM_COMMANDS[command.kind]):
             return
@@ -413,6 +430,11 @@ class Assistant:
             "cancel_timer": actions.timers.cancel,
             "timer_left": actions.timers.left,
             "sum": lambda: Outcome(True, answer(command.said)),
+            "reminder": lambda: self._remind(command.said),
+            "reminders": lambda: actions.reminders.upcoming(),
+            "cancel_reminders": lambda: (
+                actions.reminders.cancel_all() if command.option == "all" else actions.reminders.cancel_last()
+            ),
         }[command.kind]()
         self._report(f"{command.kind}: {'done' if outcome.ok else 'not done'}")
         if outcome.ok and command.kind not in QUESTIONS:

@@ -18,7 +18,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 
 | State | Does | Leaves when |
 |---|---|---|
-| idle | compares incoming audio with the voiceprint | a wake phrase matches |
+| idle | compares incoming audio with the voiceprint; once a second announces ended timers and due reminders | a wake phrase matches |
 | capturing | records the command, including audio already buffered | silence, a time limit, or about 5 s with no command |
 | acting | transcribes, parses, launches, replies | the reply ends; audio heard meanwhile is discarded |
 
@@ -49,6 +49,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/numbers.py` | spoken numbers and times of day | standard library |
 | `sarah/sums.py` | the calculator, its own parser | numbers |
 | `sarah/websites.py` | check, find and open the user's websites | `gio open` |
+| `sarah/reminders.py` | read when, keep in a file, say what is due | numbers, config |
 
 ## Voice training
 

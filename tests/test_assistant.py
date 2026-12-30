@@ -30,6 +30,7 @@ class Rig:
         self.opened = []  # replies that say an app is opening
         self.teachable = []  # what the popups with a Teach button would teach
         self.chimes = 0
+        self.reminded = []  # reminders that came due, each time
         rig = self
 
         class Wake:
@@ -61,6 +62,12 @@ class Rig:
             @staticmethod
             def chime():
                 rig.chimes += 1
+
+            @staticmethod
+            def remind(messages):
+                for message in messages:
+                    translated(message)
+                rig.reminded.append(list(messages))
 
         def transcribe(audio):
             self.heard.append(audio)

@@ -149,3 +149,38 @@ def test_without_a_button_what_was_heard_is_a_plain_popup():
     feedback.notify("Heard: mix", teach="mix")
     feedback.close()
     assert calls == [["notify-send", "--app-name=SARAH", "--", "SARAH", "Heard: mix"]]
+
+
+def popup(body):
+    return ["notify-send", "--app-name=SARAH", "--urgency=critical", "--", "SARAH", body]
+
+
+def test_a_reminder_stays_on_the_screen_and_is_spoken():
+    calls, run = recorder()
+    Feedback(True, run=run, popup_on_open=False).remind(["Reminder: eat"])
+    assert calls == [popup("Reminder: eat"), ["spd-say", "--wait", "--", "Reminder: eat"]]
+
+
+def test_a_reminder_has_its_popup_with_the_voice_off():
+    calls, run = recorder()
+    Feedback(False, run=run).remind(["Reminder: eat", "Reminder: sleep"])
+    assert calls == [popup("Reminder: eat"), popup("Reminder: sleep")]
+
+
+def test_many_reminders_share_a_popup_and_only_the_first_are_spoken():
+    calls, run = recorder()
+    spoken = []
+    messages = [f"Reminder: {n}" for n in range(8)]
+    Feedback(True, run=run, speak=lambda m: spoken.append(m) or True).remind(messages)
+    assert calls == [popup("\n".join(messages))]
+    assert spoken == [*messages[:3], "5 more reminders are on the screen"]
+
+
+def test_reminders_are_translated_one_by_one():
+    calls, run = recorder()
+    spoken = []
+    Feedback(True, run=run, speak=lambda m: spoken.append(m) or True, language="bn").remind(
+        [f"Reminder: {n}" for n in range(6)]
+    )
+    assert calls[0][-1].split("\n")[0] == "রিমাইন্ডার: 0"
+    assert spoken[-1] == "আরও ৩টি রিমাইন্ডার স্ক্রিনে আছে"

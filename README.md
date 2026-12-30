@@ -63,6 +63,8 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "what time is it", "what's the date", "battery" | tells you |
 | "set a timer for 10 minutes", "how much time is left", "cancel the timer" | a popup, a sound and a reply when it ends |
 | "what is 15 percent of 2400", "12 times 8", "square root of 144" | the answer; also plus, minus, divided by and "5 squared" |
+| "remind me at 5 PM to call Rahim", "remind me in 20 minutes to stretch" | a sound, a reply and a popup that stays until you close it; also "tomorrow at 9" and days of the week |
+| "what are my reminders", "cancel the last reminder", "cancel my reminders" | the next three; the one added last; all |
 | "open YouTube" | a website from your list in SARAH Settings, in your browser; say "open YouTube website" if an app has that name |
 | "open Downloads" | your folder; also Documents, Pictures, Music, Videos, Desktop and Home. Say "open Music folder" if an app has the same name |
 
@@ -74,7 +76,7 @@ gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
   --method org.freedesktop.impl.portal.PermissionStore.DeletePermission screenshot screenshot "''"
 ```
 
-The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications" and "Time, battery, timers and sums" in SARAH Settings turn these off; websites belong to "Open apps".
+The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Time, battery, timers and sums" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
 
 ## Tray icon
 

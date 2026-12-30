@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sarah import desktop, extension, facts, folders, media, sound, websites
+from sarah import desktop, extension, facts, folders, media, reminders, sound, websites
 from sarah.apps import SETTINGS_APP, launch, list_apps, match_app
 from sarah.assistant import Actions, Assistant
 from sarah.audio import Microphone, MicrophoneError, SpeechDetector
@@ -19,6 +19,7 @@ from sarah.config import (
 from sarah.enroll import run_training, wake_test
 from sarah.feedback import Feedback
 from sarah.listener import Listener
+from sarah.reminders import Reminders
 from sarah.service import LOCK_PATH, install, install_menu_entry, listening_lock, ready_marker
 from sarah.speech import Speaker
 from sarah.stt import HINT, Transcriber
@@ -115,6 +116,7 @@ def system_actions() -> Actions:
         quiet=desktop.do_not_disturb, screenshot=desktop.screenshot, lock=desktop.lock, time=facts.time_now,
         date=facts.date_today, battery=facts.battery, timers=Timers(), find_folder=folders.find,
         open_folder=folders.open_folder, open_website=websites.open_website,
+        reminders=Reminders(reminders.default_path()),
     )
 
 
