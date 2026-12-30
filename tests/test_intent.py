@@ -506,3 +506,38 @@ def test_what_does_not_fit_exactly_is_not_a_command(text):
 )
 def test_the_older_commands_are_understood_as_before(text, expected):
     assert said(text) == expected
+
+
+# what the recogniser made of these commands, mostly in the Bangla voice, where nothing else fits
+@pytest.mark.parametrize("said,parsed", [
+    ("make this window solar", Parsed("shrink", "this window")),
+    ("brighten this down", Parsed("brightness", option="down")),
+    ("brighten us down", Parsed("brightness", option="down")),
+    ("brighten is down", Parsed("brightness", option="down")),
+    ("brightenish down", Parsed("brightness", option="down")),
+    ("hot time is it", Parsed("time")),
+    ("good time is it", Parsed("time")),
+    ("hold time is hit", Parsed("time")),
+    ("set our timer for 10 minutes", Parsed("timer", amount=600)),
+    ("set R timer for 10 minutes", Parsed("timer", amount=600)),
+    ("set Art Timer for 10 minutes", Parsed("timer", amount=600)),
+    ("take our screen shot", Parsed("screenshot")),
+    ("open Down Modes folder", Parsed("open", "downloads folder")),
+    ("open Downer's folder", Parsed("open", "downloads folder")),
+])
+def test_sound_alikes_are_put_right_in_their_own_place(said, parsed):
+    assert parse(f"Hey Sarah, {said}.") == parsed
+
+
+@pytest.mark.parametrize("said", [
+    "make terminal solar", "make this window solar powered", "brighten up my day", "what a good time it is",
+    "good time", "our timer is broken", "take our picture",
+    # lock and mute are never guessed, nor anything whose wrong result annoys
+    "load the screen", "a mute", "on mute", "do not disturb her on", "next Sean",
+])
+def test_no_other_sound_alike_is_guessed(said):
+    assert parse(f"Hey Sarah, {said}.").kind == "other"
+
+
+def test_only_a_folder_is_taken_for_downloads():
+    assert parse("Sarah open down modes") == Parsed("open", "down modes")

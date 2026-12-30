@@ -52,6 +52,20 @@ _COUNT = "|".join([*_CARDINALS, *map(str, range(1, 11))])
 # how "first" and "second" are heard when spoken with a Bangla accent
 _HEARD_AS = {"fast": "first", "fist": "first", "shaken": "second", "shakened": "second", "shaking": "second", "chicken": "second"}
 _HEARD = "|".join(_HEARD_AS)
+# what the recogniser makes of other commands, mostly in a Bangla voice. Each is put right only
+# in its own place, where nothing else fits, and never for close, lock or mute
+_END = "(?=(?: please| for me)*$)"
+_SOUND_ALIKES = [
+    (re.compile(f"^{pattern}"), meant)
+    for pattern, meant in (
+        (rf"make this window solar{_END}", "make this window smaller"),
+        (rf"brighten(?:ish)?(?: (?:this|is|us))? down{_END}", "brightness down"),
+        (rf"(?:hot|good|hold) time is (?:it|hit){_END}", "what time is it"),
+        (r"set (?:our|art|r)(?= timer )", "set a"),
+        (rf"take our(?= screen ?shot{_END})", "take a"),
+        (rf"open (?:down modes|downer's) folder{_END}", "open downloads folder"),
+    )
+]
 _SPACE = "(?:workspace|work space)"
 # a "2" before a number is "to", unless it is itself the number of a workspace or display
 _TWO_FOR_TO = (
@@ -281,6 +295,8 @@ def _on_a_window(asked: str) -> Parsed | None:
 
 def _command(rest: str) -> Parsed:
     """What was asked for, with the name and "can you" taken off."""
+    for pattern, meant in _SOUND_ALIKES:
+        rest = pattern.sub(meant, rest)
     asked = re.sub(r"( please| for me)+$", "", rest)
     plain = " ".join(re.sub(r"\b(please|the|my|for me)\b", " ", rest).split())
     return _whole(plain) or _workspace(asked) or _switch(asked) or _on_a_window(asked) or _app_command(rest)

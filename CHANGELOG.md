@@ -31,4 +31,5 @@
 - "Volume up" leaves a volume already over 100% as it is, and the reply names the workspace really gone to.
 - A nickname or app named exactly as said, "my" included, opens in place of the folder.
 - A maximized or tiled window that cannot take half the screen is left maximized or tiled.
+- A few often misheard commands are put right ("brighten this down", "hot time is it", "open down modes folder" and the like).
 - SARAH Settings has switches for "Volume and media", "Screen and notifications" and "Time, battery and timers", and "Move windows" is now "Move and switch windows".
