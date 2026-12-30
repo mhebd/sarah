@@ -38,3 +38,5 @@
 - A "Corrections" list in SARAH Settings; `python -m sarah settings --teach=TEXT` opens it with the phrase filled in.
 - A "Teach" button on the popup that shows what was heard, opening SARAH Settings with the phrase filled in.
 - Folders, websites and notes open with `gio`; what the opened app prints no longer goes into SARAH's log, as it can hold addresses.
+- Websites: "open YouTube" opens a site from your own list in your browser.
+- Sums: "what is 15 percent of 2400" is worked out and said; the switch "Time, battery and timers" is now "Time, battery, timers and sums".

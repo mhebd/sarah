@@ -21,8 +21,10 @@ from sarah.intent import (
     phrase,
 )
 from sarah.outcome import Outcome
+from sarah.sums import answer
 from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
 from sarah.timers import Timers
+from sarah.websites import asks_for_website, find_website
 from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
@@ -44,9 +46,9 @@ SYSTEM_COMMANDS = {
     "volume": SOUND, "media": SOUND,
     "brightness": DESKTOP, "dark_mode": DESKTOP, "quiet": DESKTOP, "screenshot": DESKTOP, "lock": DESKTOP,
     "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS,
-    "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS,
+    "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS, "sum": ANSWERS,
 }
-QUESTIONS = {"time", "date", "battery", "timer_left"}  # their answers are always shown in a popup
+QUESTIONS = {"time", "date", "battery", "timer_left", "sum"}  # their answers are always shown in a popup
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,7 @@ class Actions:
     timers: Timers
     find_folder: Callable[[str], Folder | None]
     open_folder: Callable[[Folder], bool]
+    open_website: Callable[[str], bool] | None = None  # in the default browser
 
 
 def _frames(seconds: float) -> int:
@@ -219,9 +222,14 @@ class Assistant:
 
     def _open(self, command) -> None:
         name = command.name
-        # with a workspace or display asked for, it is an app: folder windows are not placed
+        # with a workspace or display asked for, it is an app: folder and website windows are not placed
         if self._actions and not (command.workspace or command.display):
+            if asks_for_website(name):
+                self._website_asked_for(name)
+                return
             name = self._unless_folder(name)
+            if name is not None:
+                name = self._unless_website(name)
             if name is None:
                 return
         app = self._find(name)
@@ -286,6 +294,41 @@ class Assistant:
             self._report(f"could not open {folder.name}")
             self._feedback.say(f"I couldn't open {folder.name}")
         return None
+
+    def _website(self, said: str) -> tuple[str, str] | None:
+        """The name and address of the website called `said`, with or without "my"."""
+        if self._actions.open_website is None:
+            return None
+        websites = self._config.websites
+        return find_website(said, websites) or find_website(said.removeprefix("my "), websites)
+
+    def _website_asked_for(self, said: str) -> None:
+        """"website" or "site" followed the name, so no app or folder is meant."""
+        if found := self._website(said):
+            self._open_website(*found)
+        else:
+            self._report("no such website")
+            self._feedback.say(f"I couldn't find {said.removeprefix('my ')}")
+
+    def _unless_website(self, said: str) -> str | None:
+        """Open the website meant by `said` and return None, or return the app name to look for."""
+        found = self._website(said)
+        if found is None:
+            return said
+        # an app or nickname of exactly that name comes first; one that only matches loosely does not
+        for name in dict.fromkeys((said, said.removeprefix("my "))):
+            if self._is_called(name):
+                return name
+        self._open_website(*found)
+        return None
+
+    def _open_website(self, name: str, address: str) -> None:
+        if self._actions.open_website(address):
+            self._report("opening a website")  # not which: the list is the user's own
+            self._feedback.opened(f"Opening {name}")
+        else:
+            self._report("could not open a website")
+            self._feedback.say(f"I couldn't open {name}")
 
     def _allowed(self, task) -> bool:
         if is_on(self._config, task):
@@ -369,6 +412,7 @@ class Assistant:
             "timer": lambda: actions.timers.start(command.amount),
             "cancel_timer": actions.timers.cancel,
             "timer_left": actions.timers.left,
+            "sum": lambda: Outcome(True, answer(command.said)),
         }[command.kind]()
         self._report(f"{command.kind}: {'done' if outcome.ok else 'not done'}")
         if outcome.ok and command.kind not in QUESTIONS:

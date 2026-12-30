@@ -18,7 +18,7 @@ CLOSE_APPS = Task("close_apps", "Close apps", "Closing apps is turned off")
 WINDOW_SIZE = Task("window_size", "Minimize and maximize", "Minimizing and maximizing is turned off")
 SOUND = Task("sound", "Volume and media", "Volume and media is turned off")
 DESKTOP = Task("desktop", "Screen and notifications", "Screen and notifications is turned off")
-ANSWERS = Task("answers", "Time, battery and timers", "Time, battery and timers is turned off")
+ANSWERS = Task("answers", "Time, battery, timers and sums", "Time, battery, timers and sums is turned off")
 TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, ANSWERS)
 
 

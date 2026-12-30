@@ -204,7 +204,7 @@ _FIXED = {  # these look like one of the above with a name
     "Minimizing and maximizing is turned off": "মিনিমাইজ ও ম্যাক্সিমাইজ করার সুবিধা বন্ধ করা আছে",
     "Volume and media is turned off": "ভলিউম আর গান-ভিডিও নিয়ন্ত্রণের সুবিধা বন্ধ করা আছে",
     "Screen and notifications is turned off": "স্ক্রিন আর নোটিফিকেশনের সুবিধা বন্ধ করা আছে",
-    "Time, battery and timers is turned off": "সময়, ব্যাটারি আর টাইমারের সুবিধা বন্ধ করা আছে",
+    "Time, battery, timers and sums is turned off": "সময়, ব্যাটারি, টাইমার আর হিসাবের সুবিধা বন্ধ করা আছে",
     "Muted": "সাউন্ড মিউট করেছি",
     "Unmuted": "সাউন্ড আবার চালু করেছি",
     "I couldn't change the volume": "ভলিউম বদলাতে পারিনি",

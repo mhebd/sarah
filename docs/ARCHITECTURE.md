@@ -39,13 +39,16 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/feedback.py` | popup, speech and the timer sound | `notify-send`, `spd-say`, `canberra-gtk-play` |
 | `sarah/teach.py` | the button on a "Heard: ..." popup | `notify-send`, `setpriv` |
 | `sarah/windows.py` | what to ask of the window extension | `gi` (Gio) |
-| `sarah/outcome.py` | what an everyday action reports back, and their D-Bus call | `gi` (Gio) |
+| `sarah/outcome.py` | what an everyday action reports back, their D-Bus call, and opening with the default app | `gi` (Gio), `gio` |
 | `sarah/sound.py` | volume and mute | `wpctl` |
 | `sarah/media.py` | players, over MPRIS; reads only whether each is playing and can skip, and remembers which it paused | `gi` (Gio) |
 | `sarah/desktop.py` | brightness, dark mode, do not disturb, screenshot, lock | `gi` (Gio), the desktop portal |
 | `sarah/timers.py` | timers, kept as end times in a file | standard library |
 | `sarah/facts.py` | time, date, battery | `gi` (Gio), UPower |
-| `sarah/folders.py` | your own folders | `gi` (GLib, Gio) |
+| `sarah/folders.py` | your own folders | `gi` (GLib), `gio open` |
+| `sarah/numbers.py` | spoken numbers and times of day | standard library |
+| `sarah/sums.py` | the calculator, its own parser | numbers |
+| `sarah/websites.py` | check, find and open the user's websites | `gio open` |
 
 ## Voice training
 

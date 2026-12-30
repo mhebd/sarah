@@ -504,12 +504,12 @@ OFF = {
     "quiet": ("desktop", "Screen and notifications is turned off"),
     "screenshot": ("desktop", "Screen and notifications is turned off"),
     "lock": ("desktop", "Screen and notifications is turned off"),
-    "time": ("answers", "Time, battery and timers is turned off"),
-    "date": ("answers", "Time, battery and timers is turned off"),
-    "battery": ("answers", "Time, battery and timers is turned off"),
-    "start": ("answers", "Time, battery and timers is turned off"),
-    "cancel": ("answers", "Time, battery and timers is turned off"),
-    "left": ("answers", "Time, battery and timers is turned off"),
+    "time": ("answers", "Time, battery, timers and sums is turned off"),
+    "date": ("answers", "Time, battery, timers and sums is turned off"),
+    "battery": ("answers", "Time, battery, timers and sums is turned off"),
+    "start": ("answers", "Time, battery, timers and sums is turned off"),
+    "cancel": ("answers", "Time, battery, timers and sums is turned off"),
+    "left": ("answers", "Time, battery, timers and sums is turned off"),
 }
 
 
