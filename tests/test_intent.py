@@ -774,3 +774,37 @@ def test_talk_about_space_and_memory_is_not_a_command(text):
 )
 def test_the_older_commands_stay_as_they_were_beside_the_computers(text, expected):
     assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("turn off Wi-Fi.", Parsed("wifi", option="off")),
+        ("Hey Sarah, turn the WiFi on please", Parsed("wifi", option="on")),
+        ("Sarah, Wi Fi off", Parsed("wifi", option="off")),
+        ("switch on Wi-Fi", Parsed("wifi", option="on")),
+        ("turn Wi-Fi on", Parsed("wifi", option="on")),
+        ("Wi-Fi on", Parsed("wifi", option="on")),
+        ("enable Wi-Fi", Parsed("wifi", option="on")),
+        ("disable the Wi-Fi", Parsed("wifi", option="off")),
+        ("Sarah, disable Blue Tooth", Parsed("bluetooth", option="off")),
+        ("turn on Bluetooth", Parsed("bluetooth", option="on")),
+        ("switch off the bluetooth please", Parsed("bluetooth", option="off")),
+        ("turn Bluetooth off.", Parsed("bluetooth", option="off")),
+        ("blue tooth on", Parsed("bluetooth", option="on")),
+        ("enable blue tooth", Parsed("bluetooth", option="on")),
+    ],
+)
+def test_parse_wifi_and_bluetooth(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Wi-Fi", "Bluetooth", "WiFi", "turn off Wi-Fi in the office", "turn on Bluetooth headphones",
+        "open Bluetooth", "Wi-Fi Office 5G", "connect to Wi-Fi", "turn on the Bluetooth mouse",
+    ],
+)
+def test_a_mention_of_wifi_or_bluetooth_is_not_a_switch(text):
+    assert said(text).kind not in ("wifi", "bluetooth")

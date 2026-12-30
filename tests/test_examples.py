@@ -36,6 +36,8 @@ def test_every_option_has_an_example():
         "brightness": ("up", "down", ""),
         "dark_mode": ("on", "off"),
         "quiet": ("on", "off"),
+        "wifi": ("off",),
+        "bluetooth": ("off",),
         "workspace": ("next", "previous", ""),
         "tile": ("left",),
         "cancel_reminders": ("all", "last"),
@@ -51,6 +53,7 @@ def test_no_example_is_listed_twice():
 def test_the_groups():
     assert [title for title, _ in GROUPS] == [
         "Apps and folders", "Windows", "Workspaces and displays", "Sound and media", "Screen and notifications",
+        "Wi-Fi and Bluetooth",
         "Time, battery, timers, sums and computer status", "Notes and reminders",
     ]
     for _, rows in GROUPS:

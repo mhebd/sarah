@@ -53,6 +53,11 @@ GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Hey Sarah, take a screenshot", "Saved in Pictures; the desktop asks your permission the first time"),
         ("Hey Sarah, lock the screen", "Locks your computer"),
     )),
+    ("Wi-Fi and Bluetooth", (
+        ("Hey Sarah, turn off Wi-Fi", "Also “turn on Wi-Fi”. SARAH works offline, so you can turn it back on by voice"),
+        ("Hey Sarah, turn off Bluetooth",
+         "Also “turn on Bluetooth”. Turning it off cuts off a Bluetooth headset, mouse or keyboard"),
+    )),
     ("Time, battery, timers, sums and computer status", (
         ("Hey Sarah, what time is it", "Tells you the time"),
         ("Hey Sarah, what's the date", "Tells you the day and date"),

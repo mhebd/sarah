@@ -36,7 +36,7 @@ OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
 class Parsed:
     kind: Literal[
         "open", "move", "close", "minimize", "maximize", "restore", "shrink", "desktop", "switch", "tile", "workspace",
-        "volume", "media", "brightness", "dark_mode", "quiet", "screenshot", "lock",
+        "volume", "media", "brightness", "dark_mode", "quiet", "wifi", "bluetooth", "screenshot", "lock",
         "time", "date", "battery", "disk", "memory", "computer", "timer", "cancel_timer", "timer_left",
         "note", "open_notes", "reminder", "reminders", "cancel_reminders", "sum", "only_wake", "other",
     ]
@@ -100,6 +100,8 @@ _DURATION = rf"(?P<duration>{_SPAN}(?: (?:and )?{_SPAN})*)"
 _LEVEL = "(?P<what>volume|brightness)"
 _DARK = "dark ?mode"
 _DND = "(?:do not|don't|dont) disturb"
+_WIFI = "wi ?fi"  # "Wi-Fi" is heard as "wi fi" once the hyphen is gone
+_BLUETOOTH = "blue ?tooth"
 _CANCEL = "(?:cancel|delete|remove|clear)"
 _DISK = r"(?:(?:dis[ck]|storage) space|space|storage|dis[ck] storage)"
 _RAM = "(?:memory|ram|r a m)"
@@ -124,6 +126,17 @@ _WHOLE = [
         (rf"(?:turn )?{_DARK} (?P<option>on|off)|turn (?P<other>on|off) {_DARK}", "dark_mode", ""),
         (r"(?:turn )?light mode on|turn on light mode", "dark_mode", "off"),
         (rf"(?:turn )?{_DND} (?P<option>on|off)|turn (?P<other>on|off) {_DND}", "quiet", ""),
+        *[
+            pair
+            for radio, kind in ((_WIFI, "wifi"), (_BLUETOOTH, "bluetooth"))
+            for pair in (
+                (rf"(?:turn|switch) (?P<option>on|off) {radio}", kind, ""),
+                (rf"(?:turn|switch) {radio} (?P<option>on|off)", kind, ""),
+                (rf"{radio} (?P<option>on|off)", kind, ""),
+                (rf"enable {radio}", kind, "on"),
+                (rf"disable {radio}", kind, "off"),
+            )
+        ],
         (r"take (?:a )?screen ?shot", "screenshot", ""),
         (r"lock (?:screen|computer)", "lock", ""),
         (r"what time(?: is|'s|s) it|(?:what(?: is|'s|s)|tell me) time", "time", ""),

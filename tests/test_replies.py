@@ -460,3 +460,29 @@ def test_bangla_for_the_computer_status(english, bangla):
 
 def test_only_what_sarah_does_by_herself_has_no_reply_for_being_off():
     assert [task.key for task in TASKS if not task.off_reply] == ["battery_warning"]
+
+
+@pytest.mark.parametrize(
+    "english, bangla",
+    [
+        ("Wi-Fi is on", "ওয়াই-ফাই চালু করেছি"),
+        ("Wi-Fi is off", "ওয়াই-ফাই বন্ধ করেছি"),
+        ("Bluetooth is on", "ব্লুটুথ চালু করেছি"),
+        ("Bluetooth is off", "ব্লুটুথ বন্ধ করেছি"),
+        ("This computer has no Wi-Fi", "এই কম্পিউটারে ওয়াই-ফাই নেই"),
+        ("This computer has no Bluetooth", "এই কম্পিউটারে ব্লুটুথ নেই"),
+        (
+            "Wi-Fi is switched off by a key or switch on the computer",
+            "কম্পিউটারের কোনো বোতাম বা সুইচ দিয়ে ওয়াই-ফাই বন্ধ করা আছে",
+        ),
+        (
+            "Bluetooth is switched off by a key or switch on the computer",
+            "কম্পিউটারের কোনো বোতাম বা সুইচ দিয়ে ব্লুটুথ বন্ধ করা আছে",
+        ),
+        ("I couldn't change Wi-Fi", "ওয়াই-ফাই চালু বা বন্ধ করতে পারিনি"),
+        ("I couldn't change Bluetooth", "ব্লুটুথ চালু বা বন্ধ করতে পারিনি"),
+        ("Wi-Fi and Bluetooth is turned off", "ওয়াই-ফাই আর ব্লুটুথের সুবিধা বন্ধ করা আছে"),
+    ],
+)
+def test_wifi_and_bluetooth_replies_are_exact(english, bangla):
+    assert in_language("bn", english) == bangla
