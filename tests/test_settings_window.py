@@ -699,3 +699,11 @@ def test_the_new_lists_follow_the_other_two_and_are_disabled_while_the_file_is_d
     assert not any(group.is_sensitive() for group in groups)
     shown = [w for w in descendants(window) if w in groups]
     assert shown == groups
+
+
+def test_the_low_battery_warning_has_a_switch_that_starts_on(tmp_path):
+    rig = Rig(tmp_path)
+    switch = rig.window.tasks["battery_warning"]
+    assert switch.get_title() == "Low battery warning" and switch.get_active()
+    switch.set_active(False)
+    assert rig.saved().tasks == {"battery_warning": False}

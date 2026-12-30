@@ -9,7 +9,7 @@ from sarah.config import Config
 class Task:
     key: str  # in [tasks] of the settings file
     label: str  # in the settings window
-    off_reply: str
+    off_reply: str = ""  # none for what SARAH does by herself: switched off, she says nothing
 
 
 OPEN_APPS = Task("open_apps", "Open apps", "Opening apps is turned off")
@@ -23,7 +23,8 @@ ANSWERS = Task(
     "Time, battery, timers, sums and computer status is turned off",
 )
 NOTES = Task("notes", "Notes and reminders", "Notes and reminders is turned off")
-TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, ANSWERS, NOTES)
+BATTERY_WARNING = Task("battery_warning", "Low battery warning")  # no command: she warns by herself
+TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, ANSWERS, NOTES, BATTERY_WARNING)
 
 
 def is_on(config: Config, task: Task) -> bool:

@@ -141,6 +141,8 @@ Wayland lets no ordinary program move another's windows, so `extension/` is a sm
 
 Timers have no threads. While idle, the assistant looks about once a second of audio for ones that have ended, says so, plays a sound, and drops what the microphone picked up meanwhile. Every settings change restarts SARAH, so the end times are kept in a file in the runtime folder.
 
+The low battery warning is said from the same place as timers and reminders, with one sound for all that are due. The battery is looked at once a minute while idle, with a D-Bus call that gives up after half a second; the microphone's frames wait in their queue meanwhile and none is lost. `battery.py` remembers which levels have been said, and only in memory, so a restart with a low battery says it again.
+
 A folder is opened instead of an app when its name is said with "folder", or when no app or nickname is exactly that name.
 
 ## Corrections

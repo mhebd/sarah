@@ -8,6 +8,7 @@ from sarah import desktop, extension, facts, folders, media, reminders, sound, s
 from sarah.apps import SETTINGS_APP, launch, list_apps, match_app
 from sarah.assistant import Actions, Assistant
 from sarah.audio import Microphone, MicrophoneError, SpeechDetector
+from sarah.battery import BatteryWarning
 from sarah.config import (
     FEATURE_MODELS,
     MODELS_DIR,
@@ -118,7 +119,7 @@ def system_actions() -> Actions:
         date=facts.date_today, battery=facts.battery, disk=status.disk_space, memory=status.memory_use,
         computer=status.computer_status, timers=Timers(), find_folder=folders.find,
         open_folder=folders.open_folder, open_website=websites.open_website,
-        reminders=Reminders(reminders.default_path()), notes=Notes(),
+        reminders=Reminders(reminders.default_path()), notes=Notes(), battery_warning=BatteryWarning(),
     )
 
 

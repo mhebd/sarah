@@ -113,6 +113,18 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 12. "What time is it", "what's the date", "battery", with an English and a Bangla voice.
 13. "How much space is left", "how much memory is used", "computer status", with an English and a Bangla voice. The disk figures should be those of Files, and the memory close to `free -h`.
 
+## Low battery warning (by hand)
+
+1. See and hear it without draining the battery, from the project folder:
+
+   ```bash
+   .venv/bin/python -c 'from sarah.battery import BatteryWarning; from sarah.feedback import Feedback; f = Feedback(True); f.chime(); f.say(BatteryWarning(lambda: (18, 2)).due())'
+   ```
+
+   This tries the sound, the popup and the built-in voice with a made-up reading of 18 percent. It does not try the reading of your battery, the look once a minute or your chosen voice; "battery" shows that the reading works.
+2. For real, when the battery next runs down: at 20 percent the warning comes within a minute, once, and again at 10. Plug in: nothing more is said. Do it once with "Speak replies" off, and once with a Bangla voice.
+3. Switch "Low battery warning" off in SARAH Settings, and restart SARAH with a low battery: nothing is said.
+
 ## Corrections (by hand)
 
 1. Say something that is no command, such as "Sarah, mix song". On the "Heard: ..." popup (point at the popup to see its button; open the notification list if it has gone) press **Teach**: SARAH Settings opens with "mix song" filled in. Type "next song", press Add, and say it again with music playing: the next song starts. Put another window in front of SARAH Settings and press Teach on a later popup: Settings comes forward with the dialog.

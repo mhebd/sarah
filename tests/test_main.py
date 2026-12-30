@@ -196,6 +196,7 @@ def test_the_real_actions_are_wired_to_their_modules():
     assert (actions.find_folder, actions.open_folder) == (cli.folders.find, cli.folders.open_folder)
     status = cli.status
     assert (actions.disk, actions.memory, actions.computer) == (status.disk_space, status.memory_use, status.computer_status)
+    assert isinstance(actions.battery_warning, cli.BatteryWarning)
     assert actions.open_website == cli.websites.open_website
     assert actions.reminders.path == cli.reminders.default_path()
     assert isinstance(actions.notes, cli.Notes)

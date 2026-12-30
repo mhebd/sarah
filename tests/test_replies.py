@@ -58,7 +58,9 @@ def test_an_app_name_is_kept_as_it_is():
     assert in_language("bn", "Opening Opening {0} \\1 Notes") == "Opening {0} \\1 Notes খুলছি"
 
 
-@pytest.mark.parametrize("fixed", [NO_EXTENSION, NO_DISPLAY, ONLY_PRIMARY, *(task.off_reply for task in TASKS)])
+@pytest.mark.parametrize(
+    "fixed", [NO_EXTENSION, NO_DISPLAY, ONLY_PRIMARY, *(task.off_reply for task in TASKS if task.off_reply)]
+)
 def test_every_fixed_reply_is_translated(fixed):
     said = in_language("bn", fixed)
     assert said != fixed and any("\u0980" <= char <= "\u09ff" for char in said)
@@ -454,3 +456,7 @@ BANGLA_MEMORY = "মেমোরি ১৫.৫ গিগাবাইটের �
 def test_bangla_for_the_computer_status(english, bangla):
     assert in_language("bn", english) == bangla
     assert in_language("en", english) == english
+
+
+def test_only_what_sarah_does_by_herself_has_no_reply_for_being_off():
+    assert [task.key for task in TASKS if not task.off_reply] == ["battery_warning"]

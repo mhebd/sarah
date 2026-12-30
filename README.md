@@ -84,6 +84,8 @@ gdbus call --session --dest org.freedesktop.impl.portal.PermissionStore \
 
 The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications", "Time, battery, timers, sums and computer status" and "Notes and reminders" in SARAH Settings turn these off (reminders already set still come); websites belong to "Open apps".
 
+**Low battery.** At 20 percent, and again at 10, SARAH says so by herself, with a sound and a popup: "The battery is at 20 percent. Plug in the charger". She looks once a minute, between commands. Each level is said once, until the charger is in or the battery is back above 25 percent. "Low battery warning" in SARAH Settings turns this off; it does not depend on the switch for the "battery" question. GNOME's own notice still shows.
+
 ## Routines
 
 A routine is a phrase of your own that does several things. Add one under **Routines** in SARAH Settings: the phrase, such as `start work`, and up to 10 commands, one on each line, written as you would say them:
