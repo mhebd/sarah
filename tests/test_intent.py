@@ -621,3 +621,96 @@ def test_what_may_be_taught(heard, understand, kept):
 def test_what_may_not_be_taught(heard, understand, reason):
     with pytest.raises(Refused, match=reason):
         correction(heard, understand, apps("chrome"))
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Hey Sarah, take a note buy milk and Eggs.", Parsed("note", "buy milk and Eggs")),
+        ("Sarah, take a note.", Parsed("note")),
+        ("Sarah can you make a note that the Rent is due", Parsed("note", "the Rent is due")),
+        ("Sarah, note down: call Rahim", Parsed("note", "call Rahim")),
+        ("Sarah, write down open Chrome", Parsed("note", "open Chrome")),
+        ("Sarah, take a note tell Sarah to close the door", Parsed("note", "tell Sarah to close the door")),
+        ("Sarah, take a note the cake is for me", Parsed("note", "the cake is for me")),
+        ("Sarah, open my notes.", Parsed("open_notes")),
+        ("Sarah, show my notes please", Parsed("open_notes")),
+        ("Sarah open Notes", Parsed("open", "notes")),
+        ("Sarah open the notes", Parsed("open", "notes")),
+        ("Sarah what are my reminders?", Parsed("reminders")),
+        ("Sarah, show me my reminders", Parsed("reminders")),
+        ("Sarah what reminders do I have", Parsed("reminders")),
+        ("Sarah cancel my reminders", Parsed("cancel_reminders", option="all")),
+        ("Sarah cancel all reminders please", Parsed("cancel_reminders", option="all")),
+        ("Sarah cancel the last reminder", Parsed("cancel_reminders", option="last")),
+        ("Sarah cancel the reminder", Parsed("cancel_reminders", option="last")),  # the less destructive one
+        ("Sarah cancel the timer", Parsed("cancel_timer")),
+        ("Sarah what time is it", Parsed("time")),
+        ("Sarah set a timer for 5 minutes", Parsed("timer", amount=300)),
+    ],
+)
+def test_parse_notes_and_reminders(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,said",
+    [
+        ("Hey Sarah, remind me at 5:30 PM to call Rahim.", "remind me at 5:30 PM to call Rahim."),
+        ("Sarah, please remind me to call Sarah at 5", "please remind me to call Sarah at 5"),
+        ("Sarah remind me to open Chrome in 10 minutes", "remind me to open Chrome in 10 minutes"),
+        ("Sarah remind me at 5 to get a gift for me", "remind me at 5 to get a gift for me"),
+    ],
+)
+def test_a_reminder_keeps_what_was_said(text, said):
+    assert parse(text) == Parsed("reminder", said=said)
+
+
+@pytest.mark.parametrize(
+    "text,said",
+    [
+        ("Sarah, what is 15% of 2,400?", "what is 15% of 2,400?"),
+        ("Sarah what's 2.5 times 4", "what's 2.5 times 4"),
+        ("Sarah, how much is 100 divided by 4 for me", "how much is 100 divided by 4"),
+        ("Hey Sarah, 5 squared.", "5 squared."),
+        ("Sarah 25 + 17 - 3", "25 + 17 - 3"),
+        ("Sarah, what is five plus five please", "what is five plus five"),
+    ],
+)
+def test_a_sum_keeps_its_signs(text, said):
+    assert parse(text) == Parsed("sum", said=said)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["Sarah what is for lunch", "Sarah what is 5", "Sarah five times a day", "Sarah what is the time of the train",
+     "Sarah remind him at 5", "Sarah take notes", "Sarah I will take a note of that"],
+)
+def test_other_talk_is_still_no_command(text):
+    assert parse(text).kind == "other"
+
+
+def test_the_phrase_of_a_free_request_starts_at_the_first_name():
+    assert phrase("Sarah, take a note call Sarah tomorrow") == "take a note call sarah tomorrow"
+
+
+@pytest.mark.parametrize(
+    "heard,understand,meant",
+    [
+        ("some some", "what is 2.5 times 4", "what is 2.5 times 4"),
+        ("memo", "Hey Sarah, take a note buy Milk", "take a note buy Milk"),
+        ("ping", "Sarah, remind me at 5:30 PM to stretch", "remind me at 5:30 PM to stretch"),
+        ("diary", "open my notes", "open my notes"),
+    ],
+)
+def test_a_correction_to_a_daily_task_keeps_its_words(heard, understand, meant):
+    said, kept, command = correction(heard, understand, lambda name: False)
+    assert (said, kept) == (heard, meant) and command == parse(f"Sarah {meant}")
+
+
+@pytest.mark.parametrize(
+    "heard", ["Sarah what is 2.5 plus 3", "Sarah take a note", "remind me at 5 to eat", "what are my reminders"]
+)
+def test_a_daily_task_is_not_taught_over(heard):
+    with pytest.raises(Refused, match="already understands"):
+        correction(heard, "next song", lambda name: False)

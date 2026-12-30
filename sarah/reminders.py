@@ -376,6 +376,11 @@ def _limits(ahead_s: float, text: str) -> Outcome | None:
     return FAR if ahead_s > FURTHEST_S else None
 
 
+def asks_for_reminder(text: str) -> bool:
+    """Whether the words after "Sarah" ask for a reminder, understood or not."""
+    return _ASKED.match(text) is not None
+
+
 def read_reminder(text: str, now: datetime) -> Reminder | Outcome | None:
     """The reminder asked for in the words after "Sarah".
 

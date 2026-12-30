@@ -5,7 +5,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
+from sarah.notes import note_text
 from sarah.numbers import TENS, UNITS
+from sarah.reminders import asks_for_reminder
+from sarah.sums import answer
 
 WAKE_NAMES = {"sarah", "sara", "serah"}
 VERBS = {"open", "launch", "start"}
@@ -34,14 +37,16 @@ class Parsed:
     kind: Literal[
         "open", "move", "close", "minimize", "maximize", "restore", "shrink", "desktop", "switch", "tile", "workspace",
         "volume", "media", "brightness", "dark_mode", "quiet", "screenshot", "lock",
-        "time", "date", "battery", "timer", "cancel_timer", "timer_left", "only_wake", "other",
+        "time", "date", "battery", "timer", "cancel_timer", "timer_left",
+        "note", "open_notes", "reminder", "reminders", "cancel_reminders", "sum", "only_wake", "other",
     ]
-    name: str = ""
+    name: str = ""  # an app, or the text of a note
     workspace: int | None = None  # counted from 1
     display: Literal["primary", "secondary"] | None = None
     every: bool = False  # all windows of the app
     option: str = ""  # such as "up", "left" or "next"; "go" for a switch asked as "go to"
     amount: int | None = None  # percent, or for a timer seconds
+    said: str = ""  # for a sum or a reminder: what was said, with its capitals and signs
 
 
 _CARDINALS = "one two three four five six seven eight nine ten".split()
@@ -95,6 +100,7 @@ _DURATION = rf"(?P<duration>{_SPAN}(?: (?:and )?{_SPAN})*)"
 _LEVEL = "(?P<what>volume|brightness)"
 _DARK = "dark ?mode"
 _DND = "(?:do not|don't|dont) disturb"
+_CANCEL = "(?:cancel|delete|remove|clear)"
 _SAME_OPTION = {"increase": "up", "decrease": "down", "resume": "play", "stop": "pause", "un mute": "unmute"}
 
 # Whole commands that name no app, without "the", "my" and "please": (pattern, kind, its option)
@@ -123,6 +129,11 @@ _WHOLE = [
         (rf"(?:(?:set|start) (?:(?:a|an) )?)?timer (?:(?:for|of) )?{_DURATION}", "timer", ""),
         (r"(?:cancel|stop) (?:all )?timers?", "cancel_timer", ""),
         (r"how much time(?: is|'s)? left(?: on (?:all )?timers?)?", "timer_left", ""),
+        (r"(?:(?:what(?: are| is|'re|'s)|show(?: me)?|list|tell me|read(?: me)?) )?(?:all )?reminders"
+         r"|what reminders do i have|do i have any reminders", "reminders", ""),
+        (rf"{_CANCEL} (?:all (?:of )?)?reminders|{_CANCEL} all (?:of )?reminder", "cancel_reminders", "all"),
+        # "the reminder" may be either; the last one added is the less to lose
+        (rf"{_CANCEL} (?:last )?reminder", "cancel_reminders", "last"),
     )
 ]
 # commands that name a window; the name keeps its own words
@@ -132,11 +143,23 @@ _TILE = re.compile(
 )
 _SWITCH = re.compile(r"(?P<verb>switch|go) to (?P<name>.+)")
 _GO = re.compile(r"(?:go|switch) (?P<where>.+)")
+# "my" is what tells the notes from an app called Notes
+_NOTES = re.compile(r"(?:open|show)(?: me)? my notes?(?: file)?")
 _NEXT = re.compile(rf"(?:(?:to|2) )?(?:(?:the|my) )?(?P<option>next|previous) {_SPACE}")
 
 
 def _words(text: str) -> list[str]:
     return re.sub(r"[^\w']+", " ", text.casefold().replace("’", "'")).split()
+
+
+def _spoken(text: str) -> tuple[list[str], list[int]]:
+    """The words of `text`, and where in it each one starts."""
+    words, starts = [], []
+    for match in re.finditer(r"[\w'’]+", text):
+        found = _words(match[0])
+        words += found
+        starts += [match.start()] * len(found)
+    return words, starts
 
 
 def has_wake_name(text: str) -> bool:
@@ -300,6 +323,8 @@ def _command(rest: str) -> Parsed:
         rest = pattern.sub(meant, rest)
     asked = re.sub(r"( please| for me)+$", "", rest)
     plain = " ".join(re.sub(r"\b(please|the|my|for me)\b", " ", rest).split())
+    if _NOTES.fullmatch(asked):
+        return Parsed("open_notes")
     return _whole(plain) or _workspace(asked) or _switch(asked) or _on_a_window(asked) or _app_command(rest)
 
 
@@ -327,30 +352,52 @@ def _app_command(rest: str) -> Parsed:
     return Parsed("other")
 
 
-def _is_command(words: list[str]) -> bool:
+def _is_free(said: str) -> bool:
+    """Whether a note or a reminder is asked for: what follows belongs to it, names and all."""
+    return note_text(said) is not None or asks_for_reminder(said)
+
+
+def _is_command(words: list[str], said: str) -> bool:
     rest = _request(words)
-    return _verb(rest.partition(" ")[0]) in ALL_VERBS or _command(rest).kind != "other"
+    return _verb(rest.partition(" ")[0]) in ALL_VERBS or _asked(words, said).kind not in ("other", "only_wake")
 
 
-def _after_name(words: list[str]) -> list[str]:
+def _after_name(text: str) -> tuple[list[str], str]:
+    """The words after SARAH's name, and the same part of `text` as it stands."""
+    words, starts = _spoken(text)
+
+    def said(i: int) -> str:
+        return text[starts[i] :] if i < len(words) else ""
+
     heard_name = [i for i, word in enumerate(words) if word in WAKE_NAMES]
     if not heard_name:
-        return words
-    # the last name that a command follows: "Sarah open Sarah Settings" has two
-    start = next((i for i in reversed(heard_name) if _is_command(words[i + 1 :])), heard_name[-1])
-    return words[start + 1 :]
+        return words, text
+    start = next((i for i in heard_name if _is_free(said(i + 1))), None)
+    if start is None:
+        # the last name that a command follows: "Sarah open Sarah Settings" has two
+        start = next((i for i in reversed(heard_name) if _is_command(words[i + 1 :], said(i + 1))), heard_name[-1])
+    return words[start + 1 :], said(start + 1)
 
 
-def _asked(words: list[str]) -> Parsed:
-    """What the words after the name ask for."""
+def _asked(words: list[str], said: str) -> Parsed:
+    """What the words after the name ask for. `said` is that part as it was written."""
     rest = _request(words)
     if rest in ("", "hey"):
         return Parsed("only_wake")
-    return _command(rest)
+    if (note := note_text(said)) is not None:
+        return Parsed("note", note)
+    if asks_for_reminder(said):
+        return Parsed("reminder", said=said)
+    command = _command(rest)
+    if command.kind == "other":
+        asked = re.sub(r"(?:\s+(?:please|for me)\b\W*)+$", "", said, flags=re.IGNORECASE)
+        if answer(asked) is not None:
+            return Parsed("sum", said=asked)
+    return command
 
 
 def parse(text: str) -> Parsed:
-    return _asked(_after_name(_words(text)))
+    return _asked(*_after_name(text))
 
 
 def _plain(words: list[str]) -> str:
@@ -364,7 +411,7 @@ MAX_TEACH = 200  # characters of heard text taken for teaching; a command is far
 
 def phrase(text: str) -> str:
     """What was heard after the name, as corrections compare it."""
-    return _plain(_after_name(_words(text)))
+    return _plain(_after_name(text)[0])
 
 
 class Refused(ValueError):
@@ -386,15 +433,18 @@ def correction(heard: str, understand: str, is_app: Callable[[str], bool]) -> tu
     said = phrase(heard)
     if not said:
         raise Refused("Type what SARAH hears.")
-    if is_command(_asked(said.split()), is_app):
+    if is_command(parse(heard), is_app):
         raise Refused("SARAH already understands that.")
-    words = _words(understand)
+    words, starts = _spoken(understand)
     # only a name in front is dropped: "open Sarah settings" keeps the one inside
     named = 2 if words[:1] == ["hey"] and words[1:] and words[1] in WAKE_NAMES else 1 if words[:1] and words[0] in WAKE_NAMES else 0
     meant = _plain(words[named:])
     if not meant:
         raise Refused("Type the command to understand, such as “next song”.")
-    command = _asked(meant.split())
+    written = understand[starts[named] :]
+    command = _asked(words[named:], written)
+    if command.kind in ("note", "reminder", "sum"):
+        meant = " ".join(written.split())  # its capitals, decimal points and signs are part of it
     if not is_command(command, is_app):
         raise Refused(f"“{meant}” is not a command. Type one as you would say it, such as “next song”.")
     if command.kind == "close":

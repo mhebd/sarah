@@ -38,6 +38,7 @@ def test_every_option_has_an_example():
         "quiet": ("on", "off"),
         "workspace": ("next", "previous", ""),
         "tile": ("left",),
+        "cancel_reminders": ("all", "last"),
     }.items():
         for option in options:
             assert (kind, option) in found, (kind, option)
@@ -50,7 +51,7 @@ def test_no_example_is_listed_twice():
 def test_the_groups():
     assert [title for title, _ in GROUPS] == [
         "Apps and folders", "Windows", "Workspaces and displays", "Sound and media", "Screen and notifications",
-        "Time, battery and timers",
+        "Time, battery, timers and sums", "Notes and reminders",
     ]
     for _, rows in GROUPS:
         for said, does in rows:

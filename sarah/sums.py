@@ -17,7 +17,7 @@ _NEGATIVE_ROOT = "You can't take the square root of a negative number"
 # each opening, filler and sign as the words it may be written with
 _OPENINGS = [o.split() for o in ("what is", "what's", "whats", "how much is", "calculate", "tell me")]
 _FILLERS = [o.split() for o in ("please", "can you", "could you", "hey")]
-_ENDINGS = [o.split() for o in ("please", "is equal to", "equals to", "equal to", "equals")]
+_ENDINGS = [o.split() for o in ("for me", "please", "is equal to", "equals to", "equal to", "equals")]
 _ADD = {("plus",): "plus", ("+",): "plus", ("minus",): "minus", ("-",): "minus", ("−",): "minus", ("–",): "minus"}
 _MULTIPLY = {
     ("times",): "times", ("into",): "times", ("x",): "times", ("×",): "times", ("*",): "times", ("multiplied", "by"): "times",
