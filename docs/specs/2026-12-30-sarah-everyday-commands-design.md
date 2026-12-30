@@ -48,7 +48,7 @@ New switches: `sound` "Volume and media", `desktop` "Screen and notifications", 
 - **volume**: steps of 10 on the default output. A number is limited to 0 to 100 and unmutes. "up" also unmutes and stops at 100; over 100 (GNOME allows 150) it leaves the volume alone, and "down" goes 10 below it.
 - **media**: over MPRIS on the session bus. "pause" pauses every player that is playing. "play", "next" and "previous" go to the one playing, else to a paused one. No player: "Nothing is playing". Never read or say a title.
 - **brightness**: `org.gnome.SettingsDaemon.Power.Screen`, steps of 10, never below 5. No backlight: "I can't change the brightness of this screen".
-- **dark mode**: only `org.gnome.desktop.interface color-scheme` (`prefer-dark`, `default`), as GNOME's own switch does. No theme is changed.
+- **dark mode**: only `org.gnome.desktop.interface color-scheme` (`prefer-dark`, `default`), as GNOME's own switch does. No theme is changed, so a theme that is dark by itself stays dark.
 - **do not disturb**: `org.gnome.desktop.notifications show-banners`, as GNOME's own switch does.
 - **screenshot**: through the desktop portal (`org.freedesktop.portal.Screenshot`, not interactive), which asks the user's permission itself and saves the file in Pictures. **Not** through SARAH's extension: any program on the session bus could then photograph the screen unasked.
 - **lock**: `org.gnome.ScreenSaver` `Lock`.

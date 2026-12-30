@@ -96,7 +96,7 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 2. Volume: "volume up", "volume 30", "mute", "unmute": the sound and GNOME's slider follow. Muted, only the popup can answer.
 3. Players: with music or a video playing in a player or a browser: "pause", "play", "next song", "previous song". With none open: she says nothing is playing.
 4. Brightness (laptop or a screen GNOME can dim): "brightness down", "brightness 70".
-5. "Dark mode on", then "dark mode off". "Do not disturb on", then send yourself a notification (`notify-send test`): no popup; "do not disturb off". With do not disturb on, see whether SARAH's own popups still show.
+5. "Dark mode on", then "dark mode off": apps that follow the system's style change; a theme that is dark by itself stays. "Do not disturb on", then send yourself a notification (`notify-send test`): no popup; "do not disturb off". With do not disturb on, see whether SARAH's own popups still show.
 6. "Take a screenshot": the desktop asks once; allow it and the picture is in Pictures. The answer counts for every program outside a sandbox, not SARAH alone ([SECURITY.md](../SECURITY.md)). To take it back, or to be asked again and hear the refusal:
 
    ```bash

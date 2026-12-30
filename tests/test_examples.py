@@ -63,3 +63,7 @@ def explanation(said):
 
 def test_show_desktop_says_it_is_this_workspace():
     assert "windows on this workspace" in explanation("show desktop")
+
+
+def test_dark_mode_promises_only_apps_that_follow_it():
+    assert "apps that follow the system's dark style" in explanation("dark mode on")

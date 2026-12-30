@@ -56,7 +56,8 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "volume up", "volume down", "volume 50", "mute", "unmute" | the default output, in steps of 10, up to 100%; a volume set higher elsewhere is not brought down by "up" |
 | "play", "pause", "next song", "previous video" | the music or video player; "resume" starts what she paused |
 | "brightness up", "brightness down", "brightness 70" | where the screen can be dimmed |
-| "dark mode on", "turn off dark mode", "do not disturb on" | GNOME's own switches |
+| "dark mode on", "turn off dark mode" | GNOME's own dark style switch: apps that follow it change. Themes that are dark by themselves (GTK or shell theme) stay as they are; some desktops' own switch changes those too, SARAH's does not |
+| "do not disturb on" | GNOME's own switch |
 | "take a screenshot" | saves it in Pictures; the desktop asks permission the first time (see below) |
 | "lock the screen" | locks it |
 | "what time is it", "what's the date", "battery" | tells you |

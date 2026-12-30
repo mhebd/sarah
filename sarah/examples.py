@@ -44,7 +44,7 @@ GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Hey Sarah, brightness up", "A step brighter"),
         ("Hey Sarah, brightness down", "A step dimmer"),
         ("Hey Sarah, brightness 70", "Sets the brightness to 70 percent"),
-        ("Hey Sarah, dark mode on", "Switches GNOME to its dark style"),
+        ("Hey Sarah, dark mode on", "Dark for apps that follow the system's dark style; other themes stay"),
         ("Hey Sarah, dark mode off", "Back to the light style. Also “light mode on”"),
         ("Hey Sarah, do not disturb on", "No notification popups"),
         ("Hey Sarah, do not disturb off", "Shows notification popups again"),
