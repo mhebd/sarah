@@ -9,7 +9,6 @@ import numpy as np
 from sarah.apps import SETTINGS_APP
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
 from sarah.feedback import Gathered
-from sarah.feedback import Gathered
 from sarah.folders import Folder, is_folder_name
 from sarah.intent import (
     THIS_WINDOW,
@@ -26,7 +25,6 @@ from sarah.intent import (
 from sarah.notes import NOT_HEARD, Notes
 from sarah.outcome import Outcome
 from sarah.reminders import Reminder, Reminders
-from sarah.routines import Routine, correction_to_routine, find_routine
 from sarah.routines import Routine, correction_to_routine, find_routine
 from sarah.sums import answer
 from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, NOTES, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
