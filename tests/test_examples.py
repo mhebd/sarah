@@ -55,3 +55,11 @@ def test_the_groups():
     for _, rows in GROUPS:
         for said, does in rows:
             assert does and not does.endswith(".")
+
+
+def explanation(said):
+    return next(does for _, rows in GROUPS for example, does in rows if example == f"Hey Sarah, {said}")
+
+
+def test_show_desktop_says_it_is_this_workspace():
+    assert "windows on this workspace" in explanation("show desktop")

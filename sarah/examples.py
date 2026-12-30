@@ -18,7 +18,7 @@ GROUPS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         ("Hey Sarah, make this window smaller", "Back to its earlier size, or to no more than 60% of the screen"),
         ("Hey Sarah, put Chrome on the left", "Gives it the left half of the screen. Also “put Chrome on the right”"),
         ("Hey Sarah, switch to Chrome", "Brings an open app to the front. Also “go to Chrome”"),
-        ("Hey Sarah, show desktop", "Minimizes every window. Also “minimize all windows”"),
+        ("Hey Sarah, show desktop", "Minimizes the windows on this workspace. Also “minimize all windows”"),
     )),
     ("Workspaces and displays", (
         ("Hey Sarah, open Terminal on second workspace", "Opens it there and takes you to it"),
