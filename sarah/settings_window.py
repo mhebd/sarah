@@ -7,13 +7,14 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from sarah import service as sarah_service
 from sarah.apps import SETTINGS_APP
 from sarah.config import ConfigError
 from sarah.examples import GROUPS
 from sarah.intent import MAX_TEACH, Refused, phrase
+from sarah.routines import BadStep
 from sarah.settings_model import Debouncer, SettingsModel, offset_for, position_for
 from sarah.replies import TEST_SENTENCES
 from sarah.speech import Speaker
@@ -83,6 +84,12 @@ class SettingsWindow(Adw.ApplicationWindow):
         self.command_rows: list[Adw.ActionRow] = []
         self.correction_fields: tuple[Adw.EntryRow, Adw.EntryRow] | None = None  # of the last add dialog
         self.correction_note: Gtk.Label | None = None
+        self.website_dialog: Adw.AlertDialog | None = None  # the last one opened, with its fields
+        self.website_fields: tuple[Adw.EntryRow, Adw.EntryRow] | None = None
+        self.website_note: Gtk.Label | None = None
+        self.routine_dialog: Adw.AlertDialog | None = None
+        self.routine_fields: tuple[Adw.EntryRow, Gtk.TextView] | None = None
+        self.routine_note: Gtk.Label | None = None
         self._build()
         self.connect("close-request", lambda _: self._on_close())
         # open with nothing selected: a stray Space must not switch the microphone
@@ -159,7 +166,23 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._correction_group.set_header_suffix(_button("Add", self.ask_correction, css_classes=["flat"]))
         self.correction_rows: list[Adw.ActionRow] = []
 
-        self._config_groups = (voice_group, wake_group, task_group, self._nickname_group, self._correction_group)
+        self._routine_group = Adw.PreferencesGroup(
+            title="Routines", description="A phrase of your own that does several things, such as “start work”."
+        )
+        self._routine_group.set_header_suffix(_button("Add", self.ask_routine, css_classes=["flat"]))
+        self.routine_rows: list[Adw.ActionRow] = []
+
+        self._website_group = Adw.PreferencesGroup(
+            title="Websites",
+            description="Say “open YouTube” to open one in your browser. An app or folder of that name comes first.",
+        )
+        self._website_group.set_header_suffix(_button("Add", self.ask_website, css_classes=["flat"]))
+        self.website_rows: list[Adw.ActionRow] = []
+
+        self._config_groups = (
+            voice_group, wake_group, task_group, self._nickname_group, self._correction_group,
+            self._routine_group, self._website_group,  # the longest list is last
+        )
         for group in (self.general, *self._config_groups):
             page.add(group)
 
@@ -222,6 +245,8 @@ class SettingsWindow(Adw.ApplicationWindow):
                     self.tasks[task.key].set_active(config.tasks.get(task.key, True))
                 self._show_nicknames()
                 self._show_corrections()
+                self._show_routines()
+                self._show_websites()
         finally:
             self._loading = False
         self._show_state()
@@ -245,6 +270,34 @@ class SettingsWindow(Adw.ApplicationWindow):
             row.add_suffix(_button("Remove", lambda said=heard: self.remove_correction(said), css_classes=["flat"]))
             self._correction_group.add(row)
             self.correction_rows.append(row)
+
+    def _show_routines(self) -> None:
+        for row in self.routine_rows:
+            self._routine_group.remove(row)
+        self.routine_rows = []
+        for name, steps, refused, skipped in self._model.routines():
+            if refused:
+                subtitle = f"Not used: {refused}"
+            else:
+                subtitle = "\n".join(f"Skipped: {why}" for why in skipped)
+            row = _row(Adw.ActionRow, name, subtitle or " · ".join(steps))
+            if not subtitle:
+                row.set_subtitle_lines(3)  # ten commands need not all be in view
+            row.add_suffix(_button("Edit", lambda said=name: self.ask_routine(said), css_classes=["flat"]))
+            row.add_suffix(_button("Remove", lambda said=name: self.remove_routine(said), css_classes=["flat"]))
+            self._routine_group.add(row)
+            self.routine_rows.append(row)
+
+    def _show_websites(self) -> None:
+        for row in self.website_rows:
+            self._website_group.remove(row)
+        self.website_rows = []
+        for name, address, problem in self._model.websites():
+            row = _row(Adw.ActionRow, name, f"Not used: {problem}" if problem else address)
+            row.set_subtitle_lines(2)  # an address may be very long
+            row.add_suffix(_button("Remove", lambda said=name: self.remove_website(said), css_classes=["flat"]))
+            self._website_group.add(row)
+            self.website_rows.append(row)
 
     def _show_state(self) -> None:
         """The banner, the status line and what can be used right now."""
@@ -452,6 +505,137 @@ class SettingsWindow(Adw.ApplicationWindow):
 
         dialog.connect("response", answered)
         self.correction_fields, self.correction_note = (said, meant), note
+        if self.get_visible():
+            dialog.present(self)
+        return dialog
+
+    def add_website(self, name: str, address: str) -> None:
+        try:
+            if self._change(lambda: self._model.add_website(name, address)):
+                self._show_settings()
+        except Refused as refused:
+            self._message(str(refused))
+
+    def remove_website(self, name: str) -> None:
+        if self._change(lambda: self._model.remove_website(name)):
+            self._show_settings()
+
+    def ask_website(self) -> Adw.AlertDialog:
+        """The add dialog; as with corrections, "Add" works only for what may be saved."""
+        name = Adw.EntryRow(title="What you say", activates_default=True)
+        address = Adw.EntryRow(title="Address", activates_default=True, input_purpose=Gtk.InputPurpose.URL)
+        fields = Adw.PreferencesGroup(
+            description="For example “YouTube” and youtube.com, then say “Hey Sarah, open YouTube”."
+        )
+        fields.add(name)
+        fields.add(address)
+        note = Gtk.Label(wrap=True, xalign=0, css_classes=["error"])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.append(fields)
+        box.append(note)
+        dialog = Adw.AlertDialog(heading="Add a website", extra_child=box)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("add", "Add")
+        dialog.set_default_response("add")
+        dialog.set_focus(name)
+
+        def check(*_):
+            try:
+                problem = self._model.check_website(name.get_text(), address.get_text())
+            except (OSError, ConfigError) as error:
+                problem = str(error)
+            dialog.set_response_enabled("add", problem is None)
+            typed = name.get_text().strip() and address.get_text().strip()
+            note.set_label(problem if problem and typed else "")
+
+        name.connect("changed", check)
+        address.connect("changed", check)
+        check()
+
+        def answered(_, response):
+            if response == "add":
+                self.add_website(name.get_text(), address.get_text())
+
+        dialog.connect("response", answered)
+        self.website_dialog, self.website_fields, self.website_note = dialog, (name, address), note
+        if self.get_visible():
+            dialog.present(self)
+        return dialog
+
+    def save_routine(self, said: str, lines: list[str], replaces: str | None = None) -> None:
+        try:
+            if self._change(lambda: self._model.save_routine(said, lines, replaces)):
+                self._show_settings()
+        except Refused as refused:
+            self._message(str(refused))
+
+    def remove_routine(self, name: str) -> None:
+        if self._change(lambda: self._model.remove_routine(name)):
+            self._show_settings()
+
+    def ask_routine(self, name: str | None = None) -> Adw.AlertDialog:
+        """The dialog for a new routine, or for the saved one called `name`."""
+        said = Adw.EntryRow(title="When you say", activates_default=True)
+        fields = Adw.PreferencesGroup(
+            description="Then one command on each line, as you would say it, such as "
+            "“open Terminal on second workspace” or “volume 30”."
+        )
+        fields.add(said)
+        view = Gtk.TextView(
+            accepts_tab=False, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+            top_margin=8, bottom_margin=8, left_margin=8, right_margin=8,
+        )
+        buffer = view.get_buffer()
+        wrong = buffer.create_tag("wrong", underline=Pango.Underline.ERROR)
+        scroller = Gtk.ScrolledWindow(
+            child=view, hscrollbar_policy=Gtk.PolicyType.NEVER, propagate_natural_height=True,
+            min_content_height=130, max_content_height=240,
+        )
+        steps = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        steps.append(Gtk.Label(label="What SARAH does", xalign=0, mnemonic_widget=view, css_classes=["heading"]))
+        steps.append(Gtk.Frame(child=scroller))
+        note = Gtk.Label(wrap=True, xalign=0, css_classes=["error"])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for child in (fields, steps, note):
+            box.append(child)
+        dialog = Adw.AlertDialog(heading="Edit routine" if name else "Add a routine", extra_child=box)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("save", "Save" if name else "Add")
+        dialog.set_default_response("save")
+        dialog.set_focus(view if name else said)
+        if name:
+            said.set_text(name)
+            buffer.set_text("\n".join(dict((n, s) for n, s, *_ in self._model.routines()).get(name, [])))
+
+        def lines() -> list[str]:
+            return buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False).split("\n")
+
+        def check(*_):
+            try:
+                problem = self._model.check_routine(said.get_text(), lines(), replaces=name)
+            except (OSError, ConfigError) as error:
+                problem = error
+            dialog.set_response_enabled("save", problem is None)
+            typed = said.get_text().strip() and any(line.strip() for line in lines())
+            note.set_label(str(problem) if problem and typed else "")
+            buffer.remove_tag(wrong, buffer.get_start_iter(), buffer.get_end_iter())
+            if typed and isinstance(problem, BadStep):
+                _, start = buffer.get_iter_at_line(problem.line - 1)
+                end = start.copy()
+                if not end.ends_line():
+                    end.forward_to_line_end()
+                buffer.apply_tag(wrong, start, end)
+
+        said.connect("changed", check)
+        buffer.connect("changed", check)
+        check()
+
+        def answered(_, response):
+            if response == "save":
+                self.save_routine(said.get_text(), lines(), name)
+
+        dialog.connect("response", answered)
+        self.routine_dialog, self.routine_fields, self.routine_note = dialog, (said, view), note
         if self.get_visible():
             dialog.present(self)
         return dialog
