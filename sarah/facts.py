@@ -12,6 +12,7 @@ UPOWER = "org.freedesktop.UPower"
 # UPower's one summary of all the computer's batteries
 DISPLAY_DEVICE = "/org/freedesktop/UPower/devices/DisplayDevice"
 BATTERY, CHARGING = 2, 1
+NO_BATTERY = Outcome(False, "This computer has no battery")
 
 
 def time_now(clock=datetime.now) -> Outcome:
@@ -31,7 +32,7 @@ def battery(call=dbus_call) -> Outcome:
             (f"{UPOWER}.Device",), system=True,
         )[0]
         if not device["IsPresent"] or device["Type"] != BATTERY:
-            return Outcome(False, "This computer has no battery")
+            return NO_BATTERY
         charging = " and charging" if device["State"] == CHARGING else ""
         return Outcome(True, f"The battery is at {round(device['Percentage'])} percent{charging}")
     except Exception:  # no UPower, or an answer without these

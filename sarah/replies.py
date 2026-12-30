@@ -127,9 +127,39 @@ def _sum(message: str) -> str | None:
     return f"{said} হলো {result}"
 
 
+# the parts of the computer's status, each a sentence; said alone or together
+_STATUS = [
+    (r"([\d.]+) gigabytes of ([\d.]+) are free on the disk",
+     lambda m: f"ডিস্কে {_digits(m[2])} গিগাবাইটের মধ্যে {_digits(m[1])} গিগাবাইট খালি আছে"),
+    (r"It is nearly full", lambda m: "ডিস্ক প্রায় ভরে গেছে"),
+    (r"([\d.]+) gigabytes of ([\d.]+) of memory are used, ([\d.]+) are free",
+     lambda m: f"মেমোরি {_digits(m[2])} গিগাবাইটের মধ্যে {_digits(m[1])} ব্যবহার হচ্ছে, {_digits(m[3])} খালি আছে"),
+    (r"I couldn't read the disk", lambda m: "ডিস্কের খবর জানতে পারিনি"),
+    (r"I couldn't read the memory", lambda m: "মেমোরির খবর জানতে পারিনি"),
+]
+
+
+def _status(message: str) -> str | None:
+    """The computer's status in Bangla, or None if `message` holds anything else."""
+    said = []
+    for part in message.split(". "):
+        for english, say in [*_STATUS, _BATTERY, (r"I couldn't read the battery", lambda m: _FIXED[m[0]])]:
+            if match := re.fullmatch(english, part):
+                said.append(say(match))
+                break
+        else:
+            return None
+    return "। ".join(said)
+
+
 def _date(match: re.Match) -> str:
     return f"আজ {_DAYS[match[1]]}, {_digits(match[2])} {_MONTHS[match[3]]}"
 
+
+_BATTERY = (
+    r"The battery is at (\d+) percent( and charging)?",
+    lambda m: f"ব্যাটারিতে {_digits(m[1])} শতাংশ চার্জ আছে" + (", এখন চার্জ হচ্ছে" if m[2] else ""),
+)
 
 # replies with numbers, days and the like: the whole English reply, and what makes the Bangla
 _WORKED_OUT = [
@@ -139,8 +169,7 @@ _WORKED_OUT = [
     (r"Do not disturb is (on|off)", lambda m: f"ডু নট ডিস্টার্ব {'চালু' if m[1] == 'on' else 'বন্ধ'} করেছি"),
     (r"It's (\d{1,2}):(\d\d) (AM|PM)", _time),
     (rf"It's ({'|'.join(_DAYS)}), (\d{{1,2}}) ({'|'.join(_MONTHS)})", _date),
-    (r"The battery is at (\d+) percent( and charging)?",
-     lambda m: f"ব্যাটারিতে {_digits(m[1])} শতাংশ চার্জ আছে" + (", এখন চার্জ হচ্ছে" if m[2] else "")),
+    _BATTERY,
     (rf"Timer set for {_DURATION}", lambda m: f"{_duration(m[1], of=True)} টাইমার চালু করলাম"),
     (rf"{_DURATION} left", lambda m: f"আর {_duration(m[1])} বাকি"),
     (rf"Your {_DURATION} timer is done", lambda m: f"আপনার {_duration(m[1], of=True)} টাইমার শেষ হয়েছে"),
@@ -290,7 +319,7 @@ def in_language(language: str, message: str) -> str:
     for english, say in _WORKED_OUT:
         if match := re.fullmatch(english, message):
             return say(match)
-    if said := _sum(message):
+    if said := _sum(message) or _status(message):
         return said
     for english, bangla in _BANGLA:
         if match := re.fullmatch(english, message, re.DOTALL):

@@ -236,6 +236,8 @@ FILLED = {
     "when": ["today at 5:00 PM", "on 5 March at 9:00 AM"], "listed": ["today at 5:00 PM: hello"],
     "more": ["", "; and 2 more"], "said.removeprefix('my ')": ["photoshop"],
     "routine.name": ["start work"], "said": ["open Gone App"],
+    "free": ["18"], "total": ["250"], "full": ["", ". It is nearly full"],
+    "used": ["6.2"], "whole": ["15.5"],
 }
 
 
@@ -404,3 +406,45 @@ def test_other_fixed_replies_of_daily_tasks(reply):
 def test_the_times_left_in_english_are_the_commands_to_say():
     said = in_language("bn", reminders.NO_TIME.reply)
     assert "কখন" in said and "“at 5 PM”" in said and "“in 20 minutes”" in said
+
+
+DISK = "18 gigabytes of 250 are free on the disk"
+MEMORY = "6.2 gigabytes of 15.5 of memory are used, 9.3 are free"
+BANGLA_DISK = "ডিস্কে ২৫০ গিগাবাইটের মধ্যে ১৮ গিগাবাইট খালি আছে"
+BANGLA_MEMORY = "মেমোরি ১৫.৫ গিগাবাইটের মধ্যে ৬.২ ব্যবহার হচ্ছে, ৯.৩ খালি আছে"
+
+
+@pytest.mark.parametrize(
+    "english,bangla",
+    [
+        (DISK, BANGLA_DISK),
+        (f"{DISK}. It is nearly full", f"{BANGLA_DISK}। ডিস্ক প্রায় ভরে গেছে"),
+        ("7.2 gigabytes of 64 are free on the disk", "ডিস্কে ৬৪ গিগাবাইটের মধ্যে ৭.২ গিগাবাইট খালি আছে"),
+        (MEMORY, BANGLA_MEMORY),
+        ("I couldn't read the disk", "ডিস্কের খবর জানতে পারিনি"),
+        ("I couldn't read the memory", "মেমোরির খবর জানতে পারিনি"),
+        # the whole computer status, said as one
+        (f"{DISK}. {MEMORY}", f"{BANGLA_DISK}। {BANGLA_MEMORY}"),
+        (
+            f"{DISK}. It is nearly full. {MEMORY}. The battery is at 80 percent and charging",
+            f"{BANGLA_DISK}। ডিস্ক প্রায় ভরে গেছে। {BANGLA_MEMORY}। ব্যাটারিতে ৮০ শতাংশ চার্জ আছে, এখন চার্জ হচ্ছে",
+        ),
+        (
+            f"{DISK}. {MEMORY}. The battery is at 8 percent",
+            f"{BANGLA_DISK}। {BANGLA_MEMORY}। ব্যাটারিতে ৮ শতাংশ চার্জ আছে",
+        ),
+        (
+            f"I couldn't read the disk. {MEMORY}. I couldn't read the battery",
+            f"ডিস্কের খবর জানতে পারিনি। {BANGLA_MEMORY}। ব্যাটারির খবর জানতে পারিনি",
+        ),
+        (
+            f"{DISK}. I couldn't read the memory",
+            f"{BANGLA_DISK}। মেমোরির খবর জানতে পারিনি",
+        ),
+        # what was heard is repeated whole, and a status is not made out of other replies
+        (f"Heard: {DISK}. {MEMORY}", f"শুনেছি: {DISK}. {MEMORY}"),
+    ],
+)
+def test_bangla_for_the_computer_status(english, bangla):
+    assert in_language("bn", english) == bangla
+    assert in_language("en", english) == english
