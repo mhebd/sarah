@@ -90,7 +90,7 @@ def clean_name(name: str) -> str:
     return " ".join(re.sub(r"\b(please|the|for me)\b", " ", name).split())
 
 
-def _split_place(said: str) -> tuple[str, int | None, str | None]:
+def _split_place(said: str, opening: bool = False) -> tuple[str, int | None, str | None]:
     """The app name, then the workspace and display asked for at the end."""
     said = re.sub(r"( please| for me)+$", "", said)
     rest, workspace, display, led = said, None, None, False
@@ -101,7 +101,9 @@ def _split_place(said: str) -> tuple[str, int | None, str | None]:
         else:
             word = match["nth"] or match["number"] or match["count"]
             workspace = _NUMBERS.get(_HEARD_AS.get(word, word), 2)  # "to" and "too" stand for two
-        rest, led = rest[: match.start()], match["prep"] is not None
+        rest = rest[: match.start()]
+        # no one says "open to", so there a "2" belongs to the name, as in "portal 2"
+        led = match["prep"] is not None and not (opening and match["prep"] == "2")
     # without "on" or "to" it is part of a name, such as "google workspace one"
     return (rest, workspace, display) if led else (said, None, None)
 
@@ -134,9 +136,14 @@ def parse(text: str) -> Parsed:
     rest = _request(words)
     if rest in ("", "hey"):
         return Parsed("only_wake")
-    verb, _, name = rest.partition(" ")
+    verb, _, said = rest.partition(" ")
     verb = _verb(verb)
-    name, workspace, display = _split_place(name)
+    name, workspace, display = _split_place(said, opening=verb in VERBS)
+    if verb in MOVE_VERBS:
+        # "move the first workspace": when a place is all there is, a "to" was lost
+        over, *place = _split_place(f"to {said}")
+        if not over:
+            name, (workspace, display) = "", place
     name = clean_name(name)
     if verb in MOVE_VERBS and name not in THIS_WINDOW:
         name = name.removesuffix(" window")  # "move the Chrome window"
