@@ -222,15 +222,67 @@ def test_every_timer_reply_is_translated(tmp_path):
         bangla_only(reply)
 
 
-def test_every_reply_written_out_in_the_code_is_translated():
-    """A new fixed reply in any module needs its Bangla."""
+# what may stand where an f-string of a reply has a placeholder; a new one has to be added here
+FILLED = {
+    "name": ["Terminal"], "_capital(name)": ["Terminal"], "app.name": ["Terminal"], "folder.name": ["Downloads"],
+    "text": ["hello"], "action": ["close", "minimize", "maximize", "restore"],
+    "otherwise": ["already minimized", "already maximized", "not minimized or maximized"],
+    "where": ["workspace 2", "the next workspace", "the previous workspace"],
+    "'on' if on else 'off'": ["on", "off"],
+    "level": ["40"], "round(device['Percentage'])": ["62"], "charging": ["", " and charging"],
+    "_words(seconds)": ["10 minutes"], "_words(math.ceil(end - now))": ["1 hour 5 minutes"],
+    "now.hour % 12 or 12": ["9"], "now.minute": ["05"], "'AM' if now.hour < 12 else 'PM'": ["AM", "PM"],
+    "DAYS[today.weekday()]": ["Monday"], "today.day": ["5"], "MONTHS[today.month - 1]": ["January"],
+}
+
+
+def texts(node) -> list[str]:
+    """Every string written out that `node` can stand for; none for a value worked out elsewhere."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return [node.value]
+    if isinstance(node, ast.IfExp):
+        return texts(node.body) + texts(node.orelse)
+    if not isinstance(node, ast.JoinedStr):
+        return []
+    found = [""]
+    for part in node.values:
+        fill = [part.value] if isinstance(part, ast.Constant) else FILLED[ast.unparse(part.value)]
+        found = [start + end for start in found for end in fill]
+    return found
+
+
+def written_replies(path: Path) -> list[str]:
+    """The replies of an `Outcome`, those the window code returns and those the assistant says."""
     found = []
-    for path in Path(sarah.__file__).parent.glob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text())):
-            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Outcome" and len(node.args) == 2:
-                reply = node.args[1]
-                if isinstance(reply, ast.Constant):
-                    found.append(reply.value)
-    assert len(found) >= 12
-    for reply in found:
-        bangla_only(reply)
+    for node in ast.walk(ast.parse(path.read_text())):
+        called = getattr(node, "func", None)
+        called = getattr(called, "attr", getattr(called, "id", ""))
+        if called == "Outcome" and len(node.args) == 2:
+            found += texts(node.args[1])
+        elif path.name == "windows.py":
+            if isinstance(node, ast.Return):
+                found += texts(node.value)
+            elif isinstance(node, ast.Assign):
+                if getattr(node.targets[0], "id", "") in ("problem", "note", "NO_DISPLAY", "ONLY_PRIMARY"):
+                    found += texts(node.value)
+        elif path.name == "assistant.py":
+            if called in ("say", "opened", "notify"):
+                found += texts(node.args[0])
+            elif called in ("_on_desk", "_carry_out"):
+                found += [reply for argument in node.args for reply in texts(argument)]
+            elif isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "NO_EXTENSION":
+                found += texts(node.value)
+            elif isinstance(node, ast.Tuple) and len(node.elts) == 2:  # in WINDOW_COMMANDS
+                found += [reply.replace("{}", "Terminal") for reply in texts(node.elts[1]) if "{}" in reply]
+    return found
+
+
+def test_every_reply_written_out_in_the_code_is_translated():
+    """A new reply in any module needs its Bangla: the fixed ones of an `Outcome`, and every
+    literal and f-string that windows.py returns or assistant.py says."""
+    replies = {path.name: written_replies(path) for path in Path(sarah.__file__).parent.glob("*.py")}
+    assert len(replies["windows.py"]) > 20 and len(replies["assistant.py"]) > 15
+    assert sum(map(len, replies.values())) > 70
+    for reply in (reply for found in replies.values() for reply in found):
+        said = in_language("bn", reply)
+        assert said != reply and any("\u0980" <= char <= "\u09ff" for char in said), f"no Bangla for: {reply}"
