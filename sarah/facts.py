@@ -1,0 +1,38 @@
+"""The time, the date and the battery."""
+
+from datetime import datetime
+
+from sarah.outcome import Outcome, dbus_call
+
+# not from the locale: replies are English until sarah/replies.py translates them
+DAYS = "Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split()
+MONTHS = "January February March April May June July August September October November December".split()
+
+UPOWER = "org.freedesktop.UPower"
+# UPower's one summary of all the computer's batteries
+DISPLAY_DEVICE = "/org/freedesktop/UPower/devices/DisplayDevice"
+BATTERY, CHARGING = 2, 1
+
+
+def time_now(clock=datetime.now) -> Outcome:
+    now = clock()
+    return Outcome(True, f"It's {now.hour % 12 or 12}:{now.minute:02} {'AM' if now.hour < 12 else 'PM'}")
+
+
+def date_today(clock=datetime.now) -> Outcome:
+    today = clock()
+    return Outcome(True, f"It's {DAYS[today.weekday()]}, {today.day} {MONTHS[today.month - 1]}")
+
+
+def battery(call=dbus_call) -> Outcome:
+    try:
+        device = call(
+            UPOWER, DISPLAY_DEVICE, "org.freedesktop.DBus.Properties", "GetAll", "(s)",
+            (f"{UPOWER}.Device",), system=True,
+        )[0]
+        if not device["IsPresent"] or device["Type"] != BATTERY:
+            return Outcome(False, "This computer has no battery")
+        charging = " and charging" if device["State"] == CHARGING else ""
+        return Outcome(True, f"The battery is at {round(device['Percentage'])} percent{charging}")
+    except Exception:  # no UPower, or an answer without these
+        return Outcome(False, "I couldn't read the battery")
