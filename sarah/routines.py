@@ -141,7 +141,8 @@ def _step(line: int, said: str, phrases: set[str], find_app: FindApp, websites: 
         if is_settings_request(command.name) or (app and app.id == SETTINGS_APP.id):
             raise bad("SARAH Settings cannot be part of a routine.")
         if not _is_there(command, find_app, websites, exact=command.kind in _EXACT):
-            raise bad(f"nothing is called “{command.name}”.")
+            sought = "app, folder or website" if command.kind == "open" else "app"
+            raise bad(f"there is no {sought} called “{command.name}”.")
     return Step(said, command)
 
 

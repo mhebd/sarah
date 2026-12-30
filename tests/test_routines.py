@@ -85,11 +85,11 @@ def test_any_command_may_be_a_step(step):
     [
         ("sing a song", "not a command"),
         ("go to bed", "not a command"),
-        ("open Foo", "nothing is called “foo”"),
-        ("close Foo", "nothing is called “foo”"),
-        ("close Terminl", "nothing is called “terminl”"),  # no guessing at what to close
-        ("open youtube on second workspace", "nothing is called “youtube”"),
-        ("open nope website", "nothing is called"),
+        ("open Foo", "no app, folder or website called “foo”"),
+        ("close Foo", "no app called “foo”"),
+        ("close Terminl", "no app called “terminl”"),  # no guessing at what to close
+        ("open youtube on second workspace", "called “youtube”"),
+        ("open nope website", "website called"),
         ("open Sarah Settings", "SARAH Settings"),
         ("open sarah", "SARAH Settings"),
         ("Hey Sarah, open settings", "SARAH Settings"),
@@ -162,7 +162,7 @@ def test_steps_that_cannot_be_used_now_are_left_out_and_reported():
     assert [step.said for step in routine.steps] == ["volume 30"]
     assert [step for step, _ in routine.skipped] == ["open Gone", "sing", "good night"]
     reasons = [why for _, why in routine.skipped]
-    assert reasons[0] == "Line 1, “open Gone”: nothing is called “gone”."
+    assert reasons[0] == "Line 1, “open Gone”: there is no app, folder or website called “gone”."
     assert reasons[1].startswith("Line 4, “sing”: ")
     assert "another routine" in reasons[2]
 

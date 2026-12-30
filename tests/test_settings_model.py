@@ -267,7 +267,7 @@ def test_routines_are_listed_with_what_is_wrong_with_them(tmp_path):
     assert [(name, steps) for name, steps, _, _ in listed] == [
         ("b work", ["open code", "open gone"]), ("c", ["mute"]), ("mute", ["pause"]),
     ]
-    assert listed[0][2] is None and listed[0][3] == ["Line 2, “open gone”: nothing is called “gone”."]
+    assert listed[0][2] is None and listed[0][3] == ["Line 2, “open gone”: there is no app, folder or website called “gone”."]
     assert listed[1][2:] == (None, [])
     assert "already does something" in listed[2][2] and listed[2][3] == []
 

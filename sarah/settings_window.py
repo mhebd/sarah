@@ -577,8 +577,8 @@ class SettingsWindow(Adw.ApplicationWindow):
         """The dialog for a new routine, or for the saved one called `name`."""
         said = Adw.EntryRow(title="When you say", activates_default=True)
         fields = Adw.PreferencesGroup(
-            description="Then one command on each line, as you would say it, such as "
-            "“open Terminal on second workspace” or “volume 30”."
+            description="Type your phrase, then one command on each line as you would say it, "
+            "such as “open Terminal on second workspace” or “volume 30”."
         )
         fields.add(said)
         view = Gtk.TextView(
