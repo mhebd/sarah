@@ -188,6 +188,7 @@ _BANGLA = [
     (r"There is no window to make small", "ছোট করার মতো কোনো উইন্ডো নেই"),
     (r"There is no other workspace there", "ওদিকে আর কোনো ওয়ার্কস্পেস নেই"),
     (r"There is no window to close", "বন্ধ করার মতো কোনো উইন্ডো নেই"),
+    (r"I stopped waiting for windows, so some were not moved", "উইন্ডোর জন্য আর অপেক্ষা করিনি, তাই কিছু উইন্ডো সরানো হয়নি"),
     (r"There is no window to minimize", "মিনিমাইজ করার মতো কোনো উইন্ডো নেই"),
     (r"There is no window to maximize", "ম্যাক্সিমাইজ করার মতো কোনো উইন্ডো নেই"),
     (r"There is no window to restore", "ফিরিয়ে আনার মতো কোনো উইন্ডো নেই"),

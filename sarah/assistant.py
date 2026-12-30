@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from time import monotonic
 from typing import Literal
 
 import numpy as np
@@ -30,7 +31,7 @@ from sarah.sums import answer
 from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, NOTES, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
 from sarah.timers import Timers
 from sarah.websites import asks_for_website, find_website
-from sarah.windows import WindowsUnavailable
+from sarah.windows import NEW_WINDOW_S, WindowsUnavailable, no_window
 
 PREROLL_S = 2.0
 TIMER_CHECK_S = 1.0
@@ -41,6 +42,8 @@ NOTE_LONGEST_S = 60.0
 NOTE_DEAF_S = 0.3  # the end of SARAH's own "Go ahead" may still be coming in
 NOTE_LEAD_S = 1.0  # quiet kept before the first words
 NOTE_SPEECH = 3  # frames of speech before a note counts as begun: a knock is not one
+ROUTINE_WAIT_S = 30.0  # in all, for the windows of the apps a routine opens: she is deaf meanwhile
+STOPPED_WAITING = "I stopped waiting for windows, so some were not moved"
 # also what happens on the lock screen, where GNOME switches extensions off
 NO_EXTENSION = "I can't control windows right now. If the screen is not locked, run SARAH's install-service again, then log out and in"
 # commands on one app's window, or the one in use: the switch for each and the reply when it worked
@@ -104,8 +107,10 @@ class Assistant:
     def __init__(
         self, wake, is_speech, transcribe, find_app, launch, feedback, flush, config,
         report=lambda event: None, explain: bool = False, open_settings=lambda: False, windows=None,
-        actions: Actions | None = None, transcribe_note=None,
+        actions: Actions | None = None, transcribe_note=None, clock: Callable[[], float] = monotonic,
     ):
+        self._clock = clock
+        self._wait_left: float | None = None  # for windows, in all, while a routine runs
         self._windows = windows
         self._actions = actions
         self._unchecked = 0  # idle frames since the timers and reminders were last looked at
@@ -292,6 +297,7 @@ class Assistant:
         self._feedback.opened(f"Starting {routine.name}")
         feedback, gathered = self._feedback, Gathered()
         self._feedback = gathered
+        self._wait_left = ROUTINE_WAIT_S
         try:
             commands = [step.command for step in routine.steps]
             for i, command in enumerate(commands):
@@ -299,7 +305,7 @@ class Assistant:
             for said, _ in routine.skipped:
                 gathered.say(f"I skipped “{said}”")
         finally:
-            self._feedback = feedback
+            self._feedback, self._wait_left = feedback, None
         for message in gathered.said:
             feedback.say(message)
 
@@ -369,7 +375,7 @@ class Assistant:
         problem = NO_EXTENSION
         if before is not None:
             try:
-                problem = self._windows.place_new(app.id, app.name, before, command.workspace, command.display)
+                problem = self._place(app, before, command.workspace, command.display)
             except WindowsUnavailable:
                 pass
         if problem:
@@ -382,9 +388,23 @@ class Assistant:
         Nothing is moved; a window that never comes is for that step to report.
         """
         try:
-            self._windows.place_new(app.id, app.name, before, None, None)
+            self._place(app, before, None, None)
         except WindowsUnavailable:
             pass
+
+    def _place(self, app, before, workspace: int | None, display: str | None) -> str | None:
+        """`Placer.place_new`, within what a routine has left to spend waiting for windows."""
+        if self._wait_left is None:
+            return self._windows.place_new(app.id, app.name, before, workspace, display)
+        if self._wait_left <= 0:
+            return STOPPED_WAITING
+        limit = {} if self._wait_left >= NEW_WINDOW_S else {"wait": self._wait_left}
+        started = self._clock()
+        try:
+            problem = self._windows.place_new(app.id, app.name, before, workspace, display, **limit)
+        finally:
+            self._wait_left -= self._clock() - started
+        return STOPPED_WAITING if limit and problem == no_window(app.name) else problem
 
     def _is_called(self, words: str) -> bool:
         """Whether an app has exactly this name or nickname."""

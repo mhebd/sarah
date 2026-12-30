@@ -56,7 +56,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 
 ## What a heard phrase does
 
-In this order: a routine whose phrase it is; a command of SARAH's own; a correction, which may lead to a routine; otherwise "Heard: ...". The steps of a routine are carried out one after another in the listening loop, with a stand-in for the replies that keeps only problems and answers for the end. After opening an app, a routine waits for its window if a later step acts on windows or changes the workspace.
+In this order: a routine whose phrase it is; a command of SARAH's own; a correction, which may lead to a routine; otherwise "Heard: ...". The steps of a routine are carried out one after another in the listening loop, with a stand-in for the replies that keeps only problems and answers for the end. After opening an app, a routine waits for its window if a later step acts on windows or changes the workspace. One routine waits at most 30 seconds in all for windows.
 
 ## Voice training
 

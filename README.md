@@ -91,7 +91,7 @@ open Terminal on second workspace
 volume 30
 ```
 
-Say "Hey Sarah, start work". She says "Starting start work" once, carries out the commands in order without a reply for each, and at the end says only what went wrong, and the answers to any questions among them. She does not listen while a routine runs, which with several apps to open and place can take half a minute or more. Your phrase comes before everything else she knows. Websites are added in the same window.
+Say "Hey Sarah, start work". She says "Starting start work" once, carries out the commands in order without a reply for each, and at the end says only what went wrong, and the answers to any questions among them. She does not listen while a routine runs. In one routine she waits at most 30 seconds in all for windows to appear; after that she still opens the apps, but does not move the windows, and says so. Your phrase comes before everything else she knows. Websites are added in the same window.
 
 ## Tray icon
 

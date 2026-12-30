@@ -310,6 +310,8 @@ def test_every_reply_written_out_in_the_code_is_translated():
         ("Noted: 2 plus 2 is 4", "লিখে রাখলাম: 2 plus 2 is 4"),
         ("Starting start work", "start work শুরু করছি"),
         ("I skipped “open Gone App”", "“open Gone App” বাদ দিয়েছি"),
+        ("I stopped waiting for windows, so some were not moved",
+         "উইন্ডোর জন্য আর অপেক্ষা করিনি, তাই কিছু উইন্ডো সরানো হয়নি"),
         ("Opening your notes", "আপনার নোট খুলছি"),
         ("I couldn't open your notes", "আপনার নোট খুলতে পারিনি"),
         ("15 percent of 2400 is 360", "২৪০০-এর ১৫ শতাংশ হলো ৩৬০"),

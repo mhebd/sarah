@@ -163,6 +163,11 @@ def _half(area: Rect, side: str) -> Rect:
     return (x, y, half, height) if side == "left" else (x + half, y, width - half, height)
 
 
+def no_window(name: str) -> str:
+    """The reply when the window of an app just opened never came."""
+    return f"I couldn't find the window of {name}"
+
+
 class Placer:
     """Each method returns what to tell the user, or None if all went as asked."""
 
@@ -198,8 +203,11 @@ class Placer:
         _, monitors, primary, _ = self._shell.list()
         return workspace is None and _monitor(display, monitors, primary) is None
 
-    def place_new(self, app_id: str, name: str, before: set[int], workspace: int | None, display: str | None) -> str | None:
-        """Wait for the window of an app just opened, move it and go to it."""
+    def place_new(
+        self, app_id: str, name: str, before: set[int], workspace: int | None, display: str | None,
+        wait: float = NEW_WINDOW_S,
+    ) -> str | None:
+        """Wait up to `wait` seconds for the window of an app just opened, move it and go to it."""
         if self._nothing_to_do(workspace, display):
             return NO_DISPLAY
         started = self._clock()
@@ -213,8 +221,8 @@ class Placer:
             old = [w for w in mine if w.ready]
             if not new and old and waited >= REUSE_S:
                 return self._send(_latest(old), name, workspace, display, True)
-            if waited >= NEW_WINDOW_S:
-                return f"I couldn't find the window of {name}"
+            if waited >= min(wait, NEW_WINDOW_S):
+                return no_window(name)
             self._sleep(STEP_S)
 
     def move(self, app_id: str | None, name: str, workspace: int | None, display: str | None) -> str | None:

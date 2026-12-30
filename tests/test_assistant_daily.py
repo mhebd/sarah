@@ -9,6 +9,7 @@ import pytest
 from sarah.apps import App
 from sarah.audio import FRAME
 from sarah.config import Config
+from sarah.intent import parse
 from sarah.notes import Notes
 from sarah.reminders import Reminders
 from sarah.timers import Timers
@@ -506,3 +507,52 @@ def test_an_unnamed_phrase_starts_nothing():
     fakes = Daily()
     rig = command(["start work"], config=Config(routines={"start work": ["mute"]}), actions=fakes.actions)
     assert fakes.calls == [] and rig.said == []
+
+
+class Slow(Windows):
+    """Every new window takes `seconds`, by a clock of its own; a shorter wait ends without it."""
+
+    def __init__(self, seconds):
+        super().__init__()
+        self.seconds, self.now, self.waits = seconds, 0.0, []
+
+    def place_new(self, app_id, name, before, workspace, display, wait=15.0):
+        self.calls.append(("new", workspace))
+        taken = min(self.seconds, wait)
+        self.waits.append(taken)
+        self.now += taken
+        return None if taken >= self.seconds else f"I couldn't find the window of {name}"
+
+
+GAVE_UP = "I stopped waiting for windows, so some were not moved"
+FIVE_PLACED = ["open claude on second workspace"] * 5
+
+
+def test_a_routine_waits_thirty_seconds_in_all_for_windows():
+    windows = Slow(12)
+
+    rig, _ = routine(FIVE_PLACED, windows=windows, clock=lambda: windows.now)
+
+    assert windows.waits == [12, 12, 6]  # then no more waiting
+    assert rig.launched == [CLAUDE] * 5  # the apps are still opened
+    assert rig.said == ["Starting start work", GAVE_UP]
+
+
+def test_waiting_for_a_later_step_counts_too_and_says_nothing_of_itself():
+    windows = Slow(20)
+
+    rig, _ = routine(["open claude", "open claude", "open claude", "maximize claude"], windows=windows,
+                     clock=lambda: windows.now)
+
+    assert windows.waits == [15, 15]  # the third is not waited for
+    assert rig.said == ["Starting start work"] and len(rig.launched) == 3
+
+
+def test_each_routine_has_its_thirty_seconds_and_a_command_is_not_limited():
+    windows = Slow(16)
+    config = Config(routines={"start work": FIVE_PLACED[:2]})
+
+    rig = command(["Sarah start work"], config=config, windows=windows, clock=lambda: windows.now)
+    rig.assistant._do(parse("sarah open claude on second workspace"))
+
+    assert windows.waits == [15, 15, 15]

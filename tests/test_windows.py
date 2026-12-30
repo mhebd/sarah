@@ -86,8 +86,8 @@ class FakeShell:
 class Checked(Placer):
     """Every problem it reports must have a translation."""
 
-    def place_new(self, *args):
-        return self._translated(super().place_new(*args))
+    def place_new(self, *args, **kwargs):
+        return self._translated(super().place_new(*args, **kwargs))
 
     def move(self, *args):
         return self._translated(super().move(*args))
@@ -141,6 +141,13 @@ def test_waits_longer_for_an_app_that_was_not_open_and_never_moves_another():
     problem = placer(shell).place_new("term.desktop", "Terminal", {3}, 2, None)
     assert problem == "I couldn't find the window of Terminal"
     assert shell.moves == [] and shell.now >= 15
+
+
+def test_waits_no_longer_than_it_is_told():
+    shell = FakeShell(win(1, used=5))
+    problem = placer(shell).place_new("term.desktop", "Terminal", {1}, 2, None, wait=2)
+    assert problem == "I couldn't find the window of Terminal"
+    assert shell.moves == [] and 2 <= shell.now < 2.5
 
 
 def test_no_second_display_is_said_without_waiting():
