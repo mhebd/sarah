@@ -78,3 +78,30 @@ def test_a_source_folder_uses_its_own_extension_even_with_the_package_installed(
     (tmp_path / "system" / extension.UUID).mkdir(parents=True)
     extension.install(project(tmp_path), tmp_path / "system", Settings())
     assert (tmp_path / "data/gnome-shell/extensions" / extension.UUID / "extension.js").is_file()
+
+
+def test_shipped_extension_declares_every_call_as_it_is_made():
+    import json
+    import re
+
+    from sarah.windows import Shell
+
+    calls = []
+
+    def call(method, signature, args):
+        calls.append((method, signature))
+        reply = {"windows": [], "monitors": 1, "primary": 0, "only_primary": False, "active": 0, "workspaces": 1}
+        return (json.dumps(reply),) if method == "List" else (True,)
+
+    shell = Shell(call)
+    shell.list(), shell.desk(), shell.move(1, 0, 0, False), shell.act(1, "switch")
+    shell.place(1, (0, 0, 1, 1), True), shell.go(0)
+
+    source = (FILES / "extension.js").read_text()
+    declared = {
+        name: "(" + "".join(re.findall(r'type="(\w)" direction="in"', body)) + ")"
+        for name, body in re.findall(r'<method name="(\w+)">(.*?)</method>', source, re.DOTALL)
+    }
+    assert declared == dict(calls)
+    for action in ("close", "minimize", "maximize", "restore", "shrink", "switch"):
+        assert f"case '{action}':" in source

@@ -1,7 +1,7 @@
 {
   "uuid": "sarah-windows@mhebd.github.io",
   "name": "SARAH windows",
-  "description": "Lets the SARAH voice assistant move, minimize, maximize, restore and close windows. Lists app IDs, positions and states only, never titles.",
+  "description": "Lets the SARAH voice assistant move, resize, switch, minimize, maximize, restore and close windows, and change workspace. Lists app IDs, positions, sizes and states only, never titles.",
   "url": "https://github.com/mhebd/sarah",
   "shell-version": ["46"]
 }

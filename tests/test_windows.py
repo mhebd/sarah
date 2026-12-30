@@ -7,18 +7,27 @@ from sarah.replies import in_language
 from sarah.windows import Placer, Shell, Window, WindowsUnavailable
 
 
+AREA = (0, 32, 1280, 688)  # a display less the top bar
+SMALL, LARGE = (100, 100, 400, 300), (10, 40, 1200, 600)
+
+
 def win(id, app="term.desktop", workspace=0, monitor=0, focused=False, used=0, ready=True, **state):
+    state = {"frame": SMALL, "area": AREA, "tiled": False, "here": True} | state
     return Window(id, app, workspace, monitor, focused, used, ready, **state)
 
 
 class FakeShell:
     """The extension. `appears` adds a window once the clock passes a time."""
 
-    def __init__(self, *windows, monitors=2, appears=None, draws=None, drops=0, only_primary=False):
+    def __init__(self, *windows, monitors=2, appears=None, draws=None, drops=0, only_primary=False,
+                 active=0, workspaces=4):
         self.windows, self.monitors, self.appears = list(windows), monitors, appears
         self.draws, self.drops, self.only_primary = draws, drops, only_primary
         self.moves, self.now = [], 0.0
         self.acts, self.refuses, self.asks = [], (), ()  # windows that say no, and that ask before closing
+        self.active, self.workspaces, self.places, self.goes = active, workspaces, [], []
+        self.stuck = ()  # windows whose app never takes a new size
+        self.narrowest = 0  # no window gets narrower than this
 
     def list(self):
         if self.appears and self.now >= self.appears[0]:
@@ -43,6 +52,29 @@ class FakeShell:
             return False
         if action == "close" and id not in self.asks:
             self.windows = [w for w in self.windows if w.id != id]
+        elif action == "shrink" and id not in self.stuck:
+            self._change(id, maximized=False, tiled=False, frame=SMALL)
+        elif action == "switch":
+            self._change(id, minimized=False, focused=True, here=True)
+        return True
+
+    def _change(self, id, **state):
+        self.windows = [replace(w, **state) if w.id == id else w for w in self.windows]
+
+    def desk(self):
+        return self.list()[0], self.active, self.workspaces
+
+    def place(self, id, rect, tile):
+        self.places.append((id, rect, tile))
+        if id in self.refuses:
+            return False
+        if id not in self.stuck:
+            self._change(id, frame=(*rect[:2], max(rect[2], self.narrowest), rect[3]), tiled=tile)
+        return True
+
+    def go(self, index):
+        self.goes.append(index)
+        self.active = index
         return True
 
     def sleep(self, seconds):
@@ -60,6 +92,18 @@ class Checked(Placer):
 
     def act(self, *args):
         return self._translated(super().act(*args))
+
+    def tile(self, *args):
+        return self._translated(super().tile(*args))
+
+    def switch(self, *args):
+        return self._translated(super().switch(*args))
+
+    def show_desktop(self):
+        return self._translated(super().show_desktop())
+
+    def go_to_workspace(self, *args, **kwargs):
+        return self._translated(super().go_to_workspace(*args, **kwargs))
 
     def _translated(self, problem):
         assert problem is None or in_language("bn", problem) != problem, f"no Bangla for: {problem}"
@@ -345,3 +389,297 @@ def test_says_when_a_window_refuses(action):
     shell = FakeShell(win(1))
     shell.refuses = shell.asks = (1,)
     assert placer(shell).act(action, "term.desktop", "Terminal", False) == f"I couldn't {action} Terminal"
+
+
+def shrink(shell, app_id="term.desktop", name="Terminal", every=False):
+    return placer(shell).act("shrink", app_id, name, every)
+
+
+@pytest.mark.parametrize("state", [{"maximized": True, "frame": AREA}, {"tiled": True, "frame": (0, 32, 640, 688)}])
+def test_a_maximized_or_tiled_window_shrinks_to_its_earlier_size(state):
+    shell = FakeShell(win(1, **state))
+    assert shrink(shell) is None
+    assert shell.acts == [(1, "shrink")] and shell.places == []
+
+
+@pytest.mark.parametrize(
+    "frame,target",
+    [
+        (LARGE, (256, 170, 768, 412)),  # both: 60% of 1280 by 688, in the middle of the work area
+        ((0, 32, 1000, 300), (256, 226, 768, 300)),  # only too wide: the height stays
+        ((0, 32, 300, 600), (490, 170, 300, 412)),  # only too tall
+    ],
+)
+def test_a_large_plain_window_becomes_at_most_60_percent_and_centred(frame, target):
+    shell = FakeShell(win(1, frame=frame))
+    assert shrink(shell) is None
+    assert shell.places == [(1, target, False)] and shell.acts == []
+
+
+@pytest.mark.parametrize("frame", [SMALL, (0, 32, 768, 412)])
+def test_a_small_window_is_left_alone(frame):
+    shell = FakeShell(win(1, frame=frame, focused=True))
+    assert shrink(shell) == "Terminal is already small"
+    assert shrink(shell, None, "this window") == "This window is already small"
+    assert shell.acts == shell.places == []
+
+
+def test_shrink_does_not_bring_back_a_minimized_window():
+    shell = FakeShell(win(1, minimized=True, maximized=True))
+    assert shrink(shell) == "Terminal is minimized"
+    assert shell.acts == shell.places == []
+
+
+def test_shrink_takes_a_window_you_can_see_before_a_minimized_one():
+    shell = FakeShell(win(1, used=1, frame=LARGE), win(2, used=9, minimized=True))
+    assert shrink(shell) is None and [id for id, _, _ in shell.places] == [1]
+
+
+def test_shrink_every_window_of_an_app():
+    shell = FakeShell(win(1, frame=LARGE), win(2, maximized=True), win(3), win(4, "other.desktop", frame=LARGE))
+    assert shrink(shell, every=True) is None
+    assert shell.acts == [(2, "shrink")] and [id for id, _, _ in shell.places] == [1]
+
+
+def test_shrink_on_another_workspace_does_not_wait_for_an_app_nobody_is_drawing():
+    shell = FakeShell(win(1, frame=LARGE, workspace=2, here=False))
+    shell.stuck = (1,)  # it takes the size once it is shown
+    assert shrink(shell) is None
+    assert len(shell.places) == 1 and shell.acts == [] and shell.now == 0
+
+
+@pytest.mark.parametrize("app_id,said", [("term.desktop", "Terminal isn't open"),
+                                         (None, "There is no window to make small")])
+def test_nothing_to_shrink(app_id, said):
+    shell = FakeShell(win(1, "other.desktop", frame=LARGE))
+    assert shrink(shell, app_id, "Terminal") == said
+
+
+@pytest.mark.parametrize("how", ["refuses", "stuck"])
+def test_a_window_that_will_not_shrink_is_said(how):
+    shell = FakeShell(win(1, frame=LARGE))
+    setattr(shell, how, (1,))
+    assert shrink(shell) == "I couldn't make Terminal small"
+    assert shell.now < 3
+
+
+@pytest.mark.parametrize("side,half", [("left", (0, 32, 640, 688)), ("right", (640, 32, 640, 688))])
+def test_tile_takes_exactly_half_of_the_work_area(side, half):
+    shell = FakeShell(win(1, used=9), win(2, used=1))
+    assert placer(shell).tile("term.desktop", "Terminal", side) is None
+    assert shell.places == [(1, half, True)] and shell.acts == []
+
+
+def test_tile_halves_of_an_odd_width_cover_it_all():
+    shell = FakeShell(win(1, area=(1280, 0, 1025, 768), monitor=1))
+    placer(shell).tile("term.desktop", "Terminal", "left")
+    placer(shell).tile("term.desktop", "Terminal", "right")
+    assert [rect for _, rect, _ in shell.places] == [(1280, 0, 512, 768), (1792, 0, 513, 768)]
+
+
+@pytest.mark.parametrize("state", [{"maximized": True}, {"tiled": True}])
+def test_tile_gives_a_maximized_or_tiled_window_its_size_back_first(state):
+    shell = FakeShell(win(1, focused=True, frame=AREA, **state))
+    assert placer(shell).tile(None, "this window", "right") is None
+    assert shell.acts == [(1, "shrink")] and shell.places == [(1, (640, 32, 640, 688), True)]
+
+
+def test_tile_brings_back_a_minimized_window_first():
+    shell = FakeShell(win(1, minimized=True, maximized=True, frame=AREA))
+    assert placer(shell).tile("term.desktop", "Terminal", "left") is None
+    assert shell.acts == [(1, "switch"), (1, "shrink")] and shell.places == [(1, (0, 32, 640, 688), True)]
+
+
+def test_tile_goes_to_a_window_on_another_workspace_first():
+    # an app nobody is drawing does not take a new size, so it has to be in view
+    shell = FakeShell(win(1, workspace=2, here=False))
+    assert placer(shell).tile("term.desktop", "Terminal", "left") is None
+    assert shell.acts == [(1, "switch")] and shell.places == [(1, (0, 32, 640, 688), True)]
+
+
+def test_a_window_too_wide_for_half_is_put_back_where_it_was():
+    shell = FakeShell(win(1, frame=LARGE))
+    shell.narrowest = 900
+    assert placer(shell).tile("term.desktop", "Terminal", "left") == "I couldn't move Terminal"
+    assert shell.acts == [(1, "shrink")] and shell.places[-1] == (1, LARGE, False)
+
+
+@pytest.mark.parametrize("app_id,said", [("term.desktop", "Terminal isn't open"), (None, "There is no window to move")])
+def test_nothing_to_tile(app_id, said):
+    shell = FakeShell(win(1, "other.desktop"))
+    assert placer(shell).tile(app_id, "Terminal", "left") == said
+    assert shell.places == []
+
+
+@pytest.mark.parametrize("how", ["refuses", "stuck"])
+def test_a_window_that_cannot_be_resized_is_not_tiled(how):
+    shell = FakeShell(win(1))
+    setattr(shell, how, (1,))
+    assert placer(shell).tile("term.desktop", "Terminal", "left") == "I couldn't move Terminal"
+    assert shell.now < 3
+
+
+def test_switch_brings_the_last_used_window_to_the_front():
+    shell = FakeShell(win(1, used=5), win(2, used=8, minimized=True, workspace=2), win(3, "other.desktop", used=99))
+    assert placer(shell).switch("term.desktop", "Terminal") is None
+    assert shell.acts == [(2, "switch")]
+
+
+def test_switch_never_opens_an_app():
+    shell = FakeShell(win(1, "other.desktop"))
+    assert placer(shell).switch("term.desktop", "Terminal") == "Terminal isn't open"
+    assert shell.acts == []
+
+
+def test_switch_says_when_the_window_has_gone():
+    shell = FakeShell(win(1))
+    shell.refuses = (1,)
+    assert placer(shell).switch("term.desktop", "Terminal") == "I couldn't switch to Terminal"
+
+
+def test_show_desktop_minimizes_the_windows_you_are_looking_at_only():
+    shell = FakeShell(
+        win(1), win(2, "other.desktop"), win(3, minimized=True), win(4, workspace=1, here=False),
+        win(5, monitor=1, workspace=1),  # on every workspace, so it is here too
+    )
+    assert placer(shell).show_desktop() is None
+    assert sorted(shell.acts) == [(1, "minimize"), (2, "minimize"), (5, "minimize")]
+
+
+@pytest.mark.parametrize("windows", [(), (win(1, minimized=True),), (win(1, here=False),)])
+def test_show_desktop_with_nothing_to_minimize(windows):
+    shell = FakeShell(*windows)
+    assert placer(shell).show_desktop() == "There is no window to minimize"
+    assert shell.acts == []
+
+
+def test_show_desktop_leaves_a_window_that_does_not_allow_it():
+    shell = FakeShell(win(1), win(2))
+    shell.refuses = (1,)
+    assert placer(shell).show_desktop() is None
+    shell.refuses = (1, 2)
+    assert placer(shell).show_desktop() == "There is no window to minimize"
+
+
+@pytest.mark.parametrize("number,index", [(1, 0), (2, 1), (4, 3), (9, 3)])
+def test_go_to_a_workspace_by_number(number, index):
+    shell = FakeShell(active=2)
+    assert placer(shell).go_to_workspace(number) is None
+    assert shell.goes == [index]  # counted from 0 here, and never past the last
+
+
+@pytest.mark.parametrize("step,index", [(1, 2), (-1, 0)])
+def test_go_to_the_next_or_previous_workspace(step, index):
+    shell = FakeShell(active=1)
+    assert placer(shell).go_to_workspace(None, step) is None
+    assert shell.goes == [index]
+
+
+@pytest.mark.parametrize("active,step", [(0, -1), (3, 1)])
+def test_there_is_no_workspace_past_the_ends(active, step):
+    shell = FakeShell(active=active)
+    assert placer(shell).go_to_workspace(None, step=step) == "There is no other workspace there"
+    assert shell.goes == []
+
+
+def test_says_when_the_workspace_has_gone():
+    shell = FakeShell()
+    shell.go = lambda index: False
+    assert placer(shell).go_to_workspace(2) == "I couldn't switch workspaces"
+
+
+def test_restore_it_after_show_desktop_brings_back_the_window_you_were_using():
+    shell = FakeShell(win(1, used=9), win(2, "other.desktop", used=5), win(3, minimized=True, used=99))
+    p = placer(shell)
+    p.show_desktop()
+    shell.windows = [replace(w, minimized=True) for w in shell.windows]
+    assert p.act("restore", None, "this window", False) is None
+    assert shell.acts[-1] == (1, "restore")  # not the one minimized before
+
+
+NEW_ACTIONS = [
+    lambda p: p.act("shrink", "other.desktop", "Other", False),
+    lambda p: p.tile("other.desktop", "Other", "left"),
+    lambda p: p.switch("other.desktop", "Other"),
+    lambda p: p.go_to_workspace(2),
+]
+
+
+@pytest.mark.parametrize("new", NEW_ACTIONS, ids=["shrink", "tile", "switch", "workspace"])
+def test_after_a_new_command_restore_it_means_the_window_in_front(new):
+    shell = FakeShell(win(1, focused=True), win(2, "other.desktop", frame=LARGE))
+    p = placer(shell)
+    p.act("minimize", None, "this window", False)
+    shell.windows = [win(1, minimized=True), win(2, "other.desktop", focused=True, frame=LARGE)]
+    assert new(p) is None
+    shell.windows = [win(1, minimized=True), win(2, "other.desktop", focused=True, maximized=True)]
+    p.act("restore", None, "this window", False)
+    assert shell.acts[-1] == (2, "restore")
+
+
+def test_shell_reads_the_desk_and_asks_for_the_new_things():
+    calls = []
+    window = {
+        "id": 7, "app": "a.desktop", "workspace": 1, "monitor": 0, "focused": True, "used": 4, "ready": True,
+        "minimized": False, "maximized": False, "tiled": True, "here": True,
+        "frame": [0, 32, 640, 688], "area": [0, 32, 1280, 688],
+    }
+    reply = {"monitors": 1, "primary": 0, "only_primary": False, "active": 1, "workspaces": 3, "windows": [window]}
+
+    def call(method, signature, args):
+        calls.append((method, signature, args))
+        return (json.dumps(reply),) if method == "List" else (True,)
+
+    shell = Shell(call)
+    windows, active, count = shell.desk()
+    assert (active, count) == (1, 3)
+    assert (windows[0].frame, windows[0].area, windows[0].tiled, windows[0].here) == (
+        (0, 32, 640, 688), (0, 32, 1280, 688), True, True)
+    assert shell.place(7, (1, 2, 3, 4), True) is True and shell.go(2) is True
+    assert calls[1:] == [("Place", "(tiiiib)", (7, 1, 2, 3, 4, True)), ("Go", "(i)", (2,))]
+
+
+# what the extension of the version before sends: it stays loaded until the next login
+OLD_WINDOW = {"id": 7, "app": "a.desktop", "workspace": 0, "monitor": 0, "focused": True, "used": 4, "ready": True,
+              "minimized": False, "maximized": False}
+
+
+@pytest.mark.parametrize(
+    "new",
+    [
+        lambda p: p.act("shrink", "a.desktop", "A", False),
+        lambda p: p.tile("a.desktop", "A", "left"),
+        lambda p: p.switch("a.desktop", "A"),
+        lambda p: p.show_desktop(),
+        lambda p: p.go_to_workspace(2),
+        lambda p: p.go_to_workspace(None, 1),
+    ],
+    ids=["shrink", "tile", "switch", "desktop", "workspace", "next"],
+)
+@pytest.mark.parametrize("windows", [[OLD_WINDOW], []], ids=["a window", "no windows"])
+def test_new_commands_do_nothing_with_an_older_extension(new, windows):
+    calls = []
+
+    def call(method, signature, args):
+        calls.append(method)
+        return (json.dumps({"monitors": 1, "primary": 0, "only_primary": False, "windows": windows}),)
+
+    with pytest.raises(WindowsUnavailable):
+        new(Placer(Shell(call)))
+    assert set(calls) == {"List"}
+
+
+@pytest.mark.parametrize("action", ["close", "minimize", "maximize", "restore"])
+def test_the_old_commands_still_work_with_the_older_extension(action):
+    calls, window = [], OLD_WINDOW | {"minimized": action == "restore"}
+
+    def call(method, signature, args):
+        calls.append(method)
+        if method != "List":
+            return (True,)
+        windows = [] if action == "close" and "Act" in calls else [window]
+        return (json.dumps({"monitors": 1, "primary": 0, "only_primary": False, "windows": windows}),)
+
+    p = Placer(Shell(call), sleep=lambda s: None)
+    assert p.act(action, "a.desktop", "A", False) is None and "Act" in calls
+    assert p.move("a.desktop", "A", 2, None) is None or action == "close"
