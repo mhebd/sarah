@@ -28,4 +28,7 @@
 - Everyday commands: make a window smaller or full screen, put it on the left or right, switch to an app, show the desktop, change workspace, volume and mute, music and video players, brightness, dark mode, do not disturb, screenshot, lock, time, date, battery, timers, and your own folders (run `install-service` again, then log out and in, for the new extension).
 - A "Commands" button in SARAH Settings shows an example of every command.
 - "Resume" starts the players SARAH paused, and she says when a player cannot skip.
+- "Volume up" leaves a volume already over 100% as it is, and the reply names the workspace really gone to.
+- A nickname or app named exactly as said, "my" included, opens in place of the folder.
+- A maximized or tiled window that cannot take half the screen is left maximized or tiled.
 - SARAH Settings has switches for "Volume and media", "Screen and notifications" and "Time, battery and timers", and "Move windows" is now "Move and switch windows".
