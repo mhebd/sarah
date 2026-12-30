@@ -571,6 +571,22 @@ def test_a_damaged_file_is_set_aside_and_said(path, clock, content):
     assert store.add(Reminder(at(30, 17), "new")).ok
 
 
+@pytest.mark.parametrize("due", [
+    "9999-12-31T23:59:59", "9999-12-31T23:59:59+00:00", "9999-06-01T12:00:00", "0001-01-02T00:00:00+00:00",
+])
+def test_a_year_at_the_end_of_the_calendar_cannot_be_used(path, clock, due, zone):
+    """Written by hand: such a time cannot be written back in every time zone."""
+    zone("America/New_York")
+    path.parent.mkdir()
+    path.write_text(json.dumps({"reminders": [{"due": due, "text": "x"}, {"due": "2027-01-01T10:00:00", "text": "keep"}]}))
+
+    store = Reminders(path, clock)
+
+    assert store.due() == [DAMAGED]
+    assert store.add(Reminder(at(31, 17), "new")).ok
+    assert store.upcoming().reply.endswith("keep") and ": x" not in store.upcoming().reply
+
+
 def test_the_good_entries_of_a_damaged_file_are_kept(path, clock):
     content = json.dumps({"reminders": [
         {"due": "2026-12-30T17:00:00+00:00", "text": "good"},

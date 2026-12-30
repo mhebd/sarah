@@ -466,7 +466,11 @@ def _parse(raw: bytes) -> tuple[list[tuple[float, str]], bool]:
     reminders, whole = [], True
     for entry in entries:
         try:
-            due = datetime.fromisoformat(entry["due"]).timestamp()
+            said = datetime.fromisoformat(entry["due"])
+            # at either end of the calendar a time cannot be written back in every time zone
+            if not 1 < said.year < 9999:
+                raise ValueError("out of range")
+            due = said.timestamp()
             datetime.fromtimestamp(due)  # out of range for this computer
             text = _clean(entry["text"]) if isinstance(entry["text"], str) else ""
             if not text or len(text) > LONGEST_TEXT:
