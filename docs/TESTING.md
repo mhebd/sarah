@@ -118,3 +118,13 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 2. Remove that correction. Under Corrections, press Add: hears "mix song", understand "next song". With music playing, say "Sarah, mix song": the next song starts.
 3. Try "close terminal" as the command to understand: Add stays greyed out, and says why.
 4. Remove it, and say it again: a popup says what was heard.
+
+## Daily tasks (by hand)
+
+Automated tests use fakes, and computer voices stood in for yours. Run `sarah install-service` and log out and in first.
+
+1. Routine: under Routines in SARAH Settings add `start work` with a few commands, one a `open ... on second workspace`. Say "Hey Sarah, start work": one "Starting start work", the steps happen in order, and only what went wrong is said at the end. Add a step for an app you do not have: it is named as skipped. Say a command while the routine runs: it is not heard.
+2. Website: "open YouTube", then "open Gmail website". The default browser shows the page. Add a website of your own in Settings and open it. With `journalctl --user -u sarah -f` open, no address appears.
+3. Reminder: "remind me in 2 minutes to stretch": the reply names the time. When it is due there is a chime, the reply and a popup that stays until closed, also with do not disturb on. "What are my reminders", "cancel the last reminder". Set one, turn SARAH off, turn her on after its time: it is announced.
+4. Note: "take a note buy milk and eggs", then "take a note", wait for "Go ahead" and speak with a short pause in the middle: one note with all of it. "take a note", then "never mind"; then "take a note" and stay silent. "Open my notes" shows `SARAH notes.md` in Documents. Is "Go ahead" ever in a note? Try with the speakers loud.
+5. Sum: "what is 15 percent of 2400", "what is 12 times 8", "what is the square root of 144", with an English and a Bangla voice.

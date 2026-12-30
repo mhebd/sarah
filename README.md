@@ -120,7 +120,7 @@ Linux with GNOME on Wayland (Ubuntu 24.04 family), Python 3.12, a microphone. No
 You need Linux with GNOME and Python 3.12 (an Ubuntu 24.04-based desktop), a microphone, about 1.3 GB of disk, and internet while installing.
 
 ```bash
-sudo apt install git python3-venv python3-gi libportaudio2 espeak-ng speech-dispatcher libnotify-bin libgtk-3-bin gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
+sudo apt install git python3-venv python3-gi libportaudio2 espeak-ng speech-dispatcher libnotify-bin libglib2.0-bin libgtk-3-bin gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
 ```
 
 Run these where you want SARAH to live. She runs from that folder, so keep it where it is.
