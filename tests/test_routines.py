@@ -106,6 +106,41 @@ def test_a_wrong_step_is_named(step, reason):
     assert str(refused.value).startswith("Line 3")
 
 
+@pytest.mark.parametrize(
+    "opened", ["open YouTube", "open youtube website", "open Downloads", "open my documents folder"]
+)
+@pytest.mark.parametrize(
+    "step",
+    ["close this window", "minimize this window", "maximize it", "move to second workspace", "put it on the left",
+     "make this window smaller"],
+)
+def test_the_window_in_use_is_not_acted_on_after_a_page_or_folder(opened, step):
+    """SARAH cannot tell their window, so it would be whatever was in use before."""
+    with pytest.raises(BadStep, match="say which app") as refused:
+        save(lines=[opened, "mute", step])
+    assert refused.value.line == 3
+
+    routine = load_routine("start work", [opened, "mute", step, "pause"], {}, find_app, SITES)
+    assert [kept.said for kept in routine.steps] == [opened, "mute", "pause"]
+    assert [said for said, _ in routine.skipped] == [step]
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ["close this window", "open YouTube"],
+        ["open YouTube", "open Chrome", "maximize this window"],
+        ["open YouTube", "switch to terminal", "close this window"],
+        ["open YouTube", "go to chrome", "put it on the left"],
+        ["open YouTube", "maximize chrome"],
+        ["open Terminal", "close this window"],
+        ["open Chrome on second workspace", "maximize this window"],
+    ],
+)
+def test_the_window_in_use_may_be_acted_on_once_an_app_is_named(lines):
+    assert save(lines=lines)[1] == lines
+
+
 def test_a_hand_made_routine_that_does_something_does_not_take_the_command_away():
     assert save(lines=["mute"], saved={"mute": ["pause"]}) == ("start work", ["mute"])
 

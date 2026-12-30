@@ -30,6 +30,7 @@ MAX_PHRASE = 100  # characters
 # the kinds of command whose name is looked for. Any other kind needs nothing to be there.
 _NAMED = frozenset({"open", "close", "minimize", "maximize", "restore", "shrink", "move", "tile", "switch"})
 _EXACT = frozenset({"close", "switch"})  # no near miss is taken for these, as in the assistant
+_ON_A_WINDOW = _NAMED - {"open", "switch"}
 _LEADING_NAME = re.compile(rf"^\W*(?:hey\W+)?(?:{'|'.join(sorted(WAKE_NAMES))})(?![\w'])", re.IGNORECASE)
 
 FindApp = Callable[[str, bool], App | None]  # by name; True: no near misses
@@ -121,6 +122,40 @@ def _phrase(typed: str, find_app: FindApp, websites: Mapping[str, str], new: boo
     return said
 
 
+def _opens_page(command: Parsed, find_app: FindApp, websites: Mapping[str, str]) -> bool:
+    """Whether it opens a website or a folder, whose window SARAH cannot tell."""
+    if command.kind != "open" or command.workspace or command.display:
+        return False
+    name = command.name
+    if asks_for_website(name):
+        return True
+    short = name.removeprefix("my ")
+    page = is_folder_name(short.removesuffix(" folder")) or find_website(name, websites) or find_website(short, websites)
+    if not page:
+        return False
+    app = find_app(name, True) or find_app(short, True)
+    return app is None or app.name.casefold() not in (name, short)  # an app of that very name comes first
+
+
+class _InUse:
+    """Whether "this window" still means something after the steps so far."""
+
+    def __init__(self, find_app: FindApp, websites: Mapping[str, str]):
+        self._find_app, self._websites = find_app, websites
+        self._lost = False  # a website or folder has opened since an app was last named
+
+    def check(self, line: int, step: Step) -> Step:
+        """The step, or `BadStep` if it would act on whatever was in use before."""
+        command = step.command
+        if self._lost and command.kind in _ON_A_WINDOW and command.name in THIS_WINDOW:
+            raise BadStep(line, step.said, "say which app, as a website or folder is opened before it.")
+        if _opens_page(command, self._find_app, self._websites):
+            self._lost = True
+        elif command.kind in ("open", "switch"):
+            self._lost = False
+        return step
+
+
 def _numbered(lines: Sequence[str]) -> list[tuple[int, str]]:
     """The commands among the lines, with their line numbers, or `Refused` for too few or many."""
     steps = [(number, line.strip()) for number, line in enumerate(lines, 1) if line.strip()]
@@ -172,8 +207,9 @@ def check_routine(
     if said in taken:
         raise Refused(f"There is already a routine for “{said}”. Edit that one.")
     steps = _numbered(lines)
+    in_use = _InUse(find_app, websites)
     for line, step in steps:
-        _step(line, step, taken | {said}, find_app, websites)
+        in_use.check(line, _step(line, step, taken | {said}, find_app, websites))
     return said, [step for _, step in steps]
 
 
@@ -184,9 +220,10 @@ def load_routine(
     said = _phrase(name, find_app, websites)
     phrases = {_key(other) for other in routines} | {said}
     steps, skipped = [], []
+    in_use = _InUse(find_app, websites)
     for line, step in _numbered(lines):
         try:
-            steps.append(_step(line, step, phrases, find_app, websites))
+            steps.append(in_use.check(line, _step(line, step, phrases, find_app, websites)))
         except BadStep as bad:
             skipped.append((step, str(bad)))
     return Routine(said, tuple(steps), tuple(skipped))
