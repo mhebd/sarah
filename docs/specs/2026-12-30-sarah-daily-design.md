@@ -20,6 +20,9 @@ SARAH herself still makes no network call and runs no shell. Commands are spoken
 
 ## Reminders
 - "remind me at 5 to call Rahim", "at 5:30 PM", "tomorrow at 9", "tomorrow at 9 AM", "in 20 minutes", "in an hour"; the time may come last: "remind me to call Rahim at 5".
+- Also "after 10 minutes", "10 minutes later" and "five minutes from now". "at" may be left out before a time with AM, PM or a colon ("remind me 5 PM to call Rahim", "call Rahim tomorrow 9 AM"), so "buy 5 eggs" still asks when. Said last without "at", a time after "to", "for", "before" and the like is part of the text ("move the meeting to 5 PM"), and SARAH asks when.
+- Days: "today", "tomorrow", "day after tomorrow" and days of the week. "on Friday at 5" or "Friday at 5 PM" is the coming Friday, or today if it is Friday and the time is still ahead; "next Friday" is never today. The reply names the day, so a mistake is heard. A date such as "on 5 January", or "next week", is not read: SARAH asks when.
+- Nothing repeats. "every day", "daily", "every Monday", "every hour" and the like, beside the time or at either end, get "I can't repeat a reminder yet". "take my daily medicine at 9" is one reminder.
 - An hour without AM or PM means the next time it is that hour between 6 in the morning and midnight. The reply names what was understood, so a mistake is heard: "I'll remind you today at 5:00 PM: call Rahim".
 - When due: said, a sound, and a popup that stays until closed: "Reminder: call Rahim". If SARAH or the computer was off, soon after she starts, with the time it was for.
 - "what are my reminders" (the next three, and how many more), "cancel my reminders" (all), "cancel the last reminder" (the one added last).

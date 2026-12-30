@@ -18,6 +18,7 @@ PAST = Outcome(False, "That time has already passed")
 FAR = Outcome(False, "A reminder can be at most a year ahead")
 LONG = Outcome(False, "A reminder can be at most 200 characters")
 NONE = Outcome(False, "There are no reminders")
+REPEATS = Outcome(False, "I can't repeat a reminder yet")
 
 
 @pytest.fixture
@@ -104,6 +105,51 @@ def at(day, hour, minute=0, month=12, year=2026):
         (", can you remind me to call Rahim at 5?", at(30, 17), "call Rahim"),
         ("remind me to email Dr. Khan (HR) at 5.", at(30, 17), "email Dr. Khan (HR)"),
         ("remind me to say please at 5", at(30, 17), "say please"),
+        # "after", "later" and "from now"
+        ("remind me after 10 minutes to call Rahim", at(30, 14, 10), "call Rahim"),
+        ("remind me after an hour to stretch", at(30, 15), "stretch"),
+        ("remind me to stretch after an hour", at(30, 15), "stretch"),
+        ("remind me to check the oven 10 minutes later", at(30, 14, 10), "check the oven"),
+        ("remind me five minutes from now to go", at(30, 14, 5), "go"),
+        ("remind me to go five minutes from now.", at(30, 14, 5), "go"),
+        ("remind me in 5 minutes from now to go", at(30, 14, 5), "go"),
+        # no "at", with AM, PM or a colon
+        ("remind me 5 PM to call Rahim", at(30, 17), "call Rahim"),
+        ("remind me 17:30 to call Rahim", at(30, 17, 30), "call Rahim"),
+        ("remind me tomorrow 9 AM to pay the bill", at(31, 9), "pay the bill"),
+        ("remind me to call Rahim 5 PM.", at(30, 17), "call Rahim"),
+        ("remind me to call Rahim 5:30", at(30, 17, 30), "call Rahim"),
+        ("remind me to call Rahim half past 5 pm", at(30, 17, 30), "call Rahim"),
+        ("remind me to pay the bill tomorrow 9 AM", at(31, 9), "pay the bill"),
+        ("remind me tomorrow to pay the bill 9 AM", at(31, 9), "pay the bill"),
+        ("remind me to eat tomorrow noon", at(31, 12), "eat"),
+        # "daily" and "every" inside the text are part of it
+        ("remind me to take my daily medicine at 9", at(30, 21), "take my daily medicine"),
+        ("remind me at 9 to take my daily medicine", at(30, 21), "take my daily medicine"),
+        ("remind me to read the daily at 5", at(30, 17), "read the daily"),
+        ("remind me to call every client at 5", at(30, 17), "call every client"),
+        # days of the week; 30 December 2026 is a Wednesday
+        ("remind me on Friday at 5 to call Rahim", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me Friday at 5 PM to call Rahim", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me to call Rahim on Friday at 5", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me to call Rahim Friday 5 PM", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me to call Rahim at 5 on Friday", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me at 5 on Friday to call Rahim", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me on Friday to call Rahim at 5", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me next Friday at 5 to call Rahim", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me this Friday at 5 to call Rahim", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me to call Rahim on coming Friday at 5", at(1, 17, month=1, year=2027), "call Rahim"),
+        ("remind me Monday morning at 9 to go", at(4, 9, month=1, year=2027), "go"),
+        ("remind me on Friday evening at 8 to go", at(1, 20, month=1, year=2027), "go"),
+        ("remind me on Thursday at 5 to go", at(31, 17), "go"),
+        ("remind me on Wednesday at 5 to go", at(30, 17), "go"),  # today, as it is still ahead
+        ("remind me on Wednesday at 9 AM to go", at(6, 9, month=1, year=2027), "go"),
+        ("remind me on Wednesday at midnight to go", at(31, 0), "go"),
+        ("remind me next Wednesday at 5 to go", at(6, 17, month=1, year=2027), "go"),
+        ("remind me to prepare for Friday at 5", at(30, 17), "prepare for Friday"),
+        ("remind me to ask about last Friday at 5", at(30, 17), "ask about last Friday"),
+        ("remind me to shop on Black Friday at 5", at(30, 17), "shop on Black Friday"),
+        ("remind me at 5 to call Rahim on Friday", at(30, 17), "call Rahim on Friday"),
         ("remind me, at 5, to call Rahim.", at(30, 17), "call Rahim"),
         ("remind me at 5 and call Rahim", at(30, 17), "call Rahim"),
         ("remind me at 5 on the 2nd floor to meet", at(30, 17), "on the 2nd floor to meet"),
@@ -156,10 +202,21 @@ def test_what_is_no_reminder(said):
         ("remind me at 25 to call", NO_TIME),
         ("remind me in 0 minutes to call", NO_TIME),
         ("remind me in 2 months to call", NO_TIME),
-        ("remind me on Friday at 5 to call", NO_TIME),  # a day SARAH cannot read is not guessed at
-        ("remind me to call on Friday at 5", NO_TIME),
-        ("remind me at 5 on Friday to call", NO_TIME),
-        ("remind me to call next week at 5", NO_TIME),
+        ("remind me to call next week at 5", NO_TIME),  # a day SARAH cannot read is not guessed at
+        ("remind me next week Friday at 5 to call", NO_TIME),
+        ("remind me Friday next week to call at 5", NO_TIME),
+        ("remind me on Friday 5 January at 5 to call", NO_TIME),
+        ("remind me on Friday 5 January to call at 5", NO_TIME),
+        ("remind me on Friday to call", NO_TIME),
+        ("remind me to buy 5 eggs", NO_TIME),
+        ("remind me to pay 5.30", NO_TIME),
+        ("remind me after 5 to call", NO_TIME),
+        ("remind me tomorrow 20 people are coming", NO_TIME),
+        # without "at", a time after "to", "for" and the like belongs to the text
+        ("remind me to move the meeting to 5 PM", NO_TIME),
+        ("remind me to set the alarm for 6 AM", NO_TIME),
+        ("remind me to move the meeting to tomorrow 9 AM", NO_TIME),
+        ("remind me to finish it before 5 PM", NO_TIME),
         ("remind me to call on the 5th at 5", NO_TIME),
         ("remind me at 5 on the 5th to call", NO_TIME),
         ("remind me to call on 5 January at 5", NO_TIME),
@@ -179,6 +236,39 @@ def test_what_is_no_reminder(said):
 )
 def test_what_is_missing_or_wrong(said, problem):
     assert read_reminder(said, NOW) == problem
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "every day at 9 to take medicine",
+        "to take medicine every day at 9",
+        "at 9 every day to take medicine",
+        "at 9 to take medicine every day",
+        "to take medicine at 9 daily",
+        "to take medicine at 9 every day please",
+        "to take medicine daily, at 9",
+        "daily at 9 to take medicine",
+        "everyday at 9 to run",
+        "each morning at 8 to run",
+        "every Monday at 5 to report",
+        "to report at 5 every Monday",
+        "on Fridays at 5 to call",
+        "every weekend to clean",
+        "every hour to drink water",
+        "to drink water every hour",
+        "to drink water every 2 hours",
+        "every half an hour to stand up",
+        "every other day at 5 to water the plants",
+        "to water the plants once a week at 5",
+        "twice a day to brush",
+        "to back up weekly",
+        "tomorrow to call at 5 every day",
+        "at 9 every day",
+    ],
+)
+def test_a_reminder_that_would_repeat_is_refused(said):
+    assert read_reminder(f"remind me {said}", NOW) == REPEATS
 
 
 def test_two_hundred_characters_are_taken():
@@ -240,8 +330,14 @@ def store(path, clock):
 def test_adding_says_what_was_understood(store):
     assert store.add(Reminder(at(30, 17), "call Rahim")) == Outcome(True, "I'll remind you today at 5:00 PM: call Rahim")
     assert store.add(Reminder(at(31, 0), "sleep")) == Outcome(True, "I'll remind you tomorrow at 12:00 AM: sleep")
-    assert store.add(Reminder(at(5, 9, 5, month=1, year=2027), "pay")) == Outcome(
-        True, "I'll remind you on 5 January 2027 at 9:05 AM: pay")
+    assert store.add(Reminder(at(5, 9, 5, month=3, year=2027), "pay")) == Outcome(
+        True, "I'll remind you on 5 March 2027 at 9:05 AM: pay")
+
+
+def test_a_day_of_the_week_is_named_by_its_date(store):
+    reminder = read_reminder("remind me on Friday at 5 to call Rahim", NOW)
+
+    assert store.add(reminder) == Outcome(True, "I'll remind you on 1 January at 5:00 PM: call Rahim")
 
 
 def test_a_later_day_of_this_year_has_no_year(path, clock):

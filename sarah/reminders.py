@@ -33,6 +33,7 @@ NONE = Outcome(False, "There are no reminders")
 NOT_SAVED = Outcome(False, "I couldn't save the reminder")
 NOT_CANCELLED = Outcome(False, "I couldn't cancel the reminder")
 UNREADABLE = Outcome(False, "I couldn't read your reminders")
+REPEATS = Outcome(False, "I can't repeat a reminder yet")
 DAMAGED = "Your reminders file was damaged, so I set it aside"
 
 
@@ -47,9 +48,15 @@ class _When:
     """What was said about the time of a reminder."""
 
     day: int | None = None  # days from today
+    weekday: tuple[int, bool] | None = None  # Monday is 0; True for "next", which is never today
     half: str = ""  # "am", "pm" or "night", from "tomorrow evening" and the like
     time: TimeOfDay | None = None
+    bare: bool = False  # the time was said without "at"
     delay: tuple[float, float] | None = None  # "in ...": seconds, and whole days
+
+    @property
+    def dated(self) -> bool:
+        return self.day is not None or self.weekday is not None
 
 
 _ASKED = re.compile(r"\W*(?:(?:please|can you|could you|hey)\b\W*)*remind me\b", re.IGNORECASE)
@@ -75,28 +82,64 @@ _DAYS = {"day": 1, "days": 1, "week": 7, "weeks": 7}
 _PARTS = {"half": 0.5, "quarter": 0.25}
 _PUNCTUATION = {",", ".", "?", "!", ":", ";", "-", "…", "।"}
 _POLITE = (["please"], ["thanks"], ["thank", "you"], ["for", "me"])
-_WEEKDAY = "monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend"
+_WEEKDAYS = "monday tuesday wednesday thursday friday saturday sunday".split()
+# what may stand before a day of the week, and whether that rules out today
+_BEFORE_WEEKDAY = [
+    (said.split(), never_today)
+    for said, never_today in (
+        ("on this coming", True), ("this coming", True), ("on coming", True), ("on next", True),
+        ("coming", True), ("next", True), ("on this", False), ("on", False), ("this", False), ("", False),
+    )
+]
+_HALVES = {"morning": "am", "afternoon": "pm", "evening": "pm", "night": "night"}
+# after one of these, a day of the week or a time without "at" is part of the text: "the meeting to 5 PM"
+_IN_THE_TEXT = set(
+    "last previous past the a an my our your his her their for about of until till before after by from to than "
+    "and or every each black good".split()
+)
+_ANY_WEEKDAY = "|".join(_WEEKDAYS)
 _MONTH = "|".join(month.lower() for month in MONTHS)
 _NTH = r"(?: (?:st|nd|rd|th))?"
 # a day that cannot be read, beside the time: taking the time alone would pick the wrong day
 _OTHER_DAY = (
-    rf"(?:(?:on|next|this|every) (?:{_WEEKDAY})|next (?:week|month|year)"
+    rf"(?:(?:on|next|this) weekend|next (?:week|month|year)"
     rf"|on (?:the )?(?:\d+{_NTH} (?:of )?(?:{_MONTH})|(?:{_MONTH}) \d+{_NTH})"
+    rf"|(?:{_ANY_WEEKDAY}) (?:the )?\d+{_NTH} (?:of )?(?:{_MONTH})"
     # a day of the month by itself, but not "on the 2nd floor"
     r"|on the \d+ (?:st|nd|rd|th)(?= (?:to|that|about|and|,)(?: |$)|$))"
 )
 _OTHER_DAY_BEFORE = re.compile(rf"(?:^| ){_OTHER_DAY}$")
 _OTHER_DAY_AFTER = re.compile(rf"{_OTHER_DAY}(?: |$)")
+_DATE = re.compile(rf"(?:the )?\d+{_NTH} (?:of )?(?:{_MONTH})(?: |$)")  # as in "Friday 5 January"
+_NOT_A_NOUN = "".join(rf"(?<!\b{word} )" for word in "the a an my our your his her their".split())
+_REPEAT = (
+    r"(?:(?:every|each) (?:(?:single|other|alternate|half|a|an|\d+|one|two|three|four|five|six|ten|fifteen|thirty) )*"
+    rf"(?:days?|mornings?|afternoons?|evenings?|nights?|weekdays?|weekends?|weeks?|months?|years?|hours?|minutes?"
+    rf"|(?:{_ANY_WEEKDAY})s?)"
+    r"|(?:once|twice) (?:a|an|per|every) (?:day|week|month|year|hour)"
+    rf"|(?:on )?(?:{_ANY_WEEKDAY})s"
+    rf"|{_NOT_A_NOUN}(?:(?:once|twice) )?(?:everyday|daily|weekly|monthly|yearly|hourly|nightly))"
+)
+_REPEAT_FIRST = re.compile(rf"{_REPEAT}(?: |$)")
+_REPEAT_LAST = re.compile(rf"(?:^| ){_REPEAT}$")
 
 
 def _at(words: list[str], i: int) -> str:
     return words[i] if i < len(words) else ""
 
 
-def _day_part(words: list[str], i: int) -> tuple[int | None, str, int] | None:
+def _day_part(words: list[str], i: int) -> tuple | None:
+    """"tomorrow evening" and the like, or a day of the week: day, weekday, half and the end."""
     for said, day, half in _DAY_PARTS:
         if words[i : i + len(said)] == said:
-            return day, half, i + len(said)
+            return day, None, half, i + len(said)
+    for said, never_today in _BEFORE_WEEKDAY:
+        j = i + len(said)
+        if words[i:j] == said and _at(words, j) in _WEEKDAYS:
+            if i and words[i - 1] in _IN_THE_TEXT:
+                return None
+            half = _HALVES.get(_at(words, j + 1), "")
+            return None, (_WEEKDAYS.index(words[j]), never_today), half, j + 1 + bool(half)
     return None
 
 
@@ -145,33 +188,74 @@ def _duration(words: list[str], i: int) -> tuple[float, float, int] | None:
     return seconds, days, end
 
 
+def _from_now(words: list[str], i: int) -> int:
+    """Where "later" or "from now" at `words[i]` ends; `i` if it is neither."""
+    if _at(words, i) == "later":
+        return i + 1
+    return i + 2 if words[i : i + 2] == ["from", "now"] else i
+
+
+def _clear_without_at(said: list[str], dated: bool) -> bool:
+    """Whether these words are a time even without "at": "5 eggs" is not."""
+    if "am" in said or "pm" in said or any(":" in word for word in said):
+        return True
+    return dated and not {"noon", "midday", "midnight"}.isdisjoint(said)
+
+
+def _delay(words: list[str], i: int) -> tuple[float, float, int] | None:
+    """"in 20 minutes", "after an hour", "10 minutes later", "five minutes from now"."""
+    if words[i] in ("in", "after") and (found := _duration(words, i + 1)):
+        seconds, days, end = found
+        return seconds, days, _from_now(words, end)
+    if found := _duration(words, i):
+        seconds, days, end = found
+        if (later := _from_now(words, end)) > end:
+            return seconds, days, later
+    return None
+
+
 def _when(words: list[str], start: int) -> tuple[_When, int] | None:
     """Everything about the time from `words[start]` on, and where it ends."""
     when, i = _When(), start
     while i < len(words):
         if part := _day_part(words, i):
-            day, half, end = part
-            if day is not None and when.day is not None:
+            day, weekday, half, end = part
+            if (day is not None or weekday) and when.dated:
                 break
-            when = replace(when, day=when.day if day is None else day, half=half or when.half)
+            when = replace(
+                when, day=when.day if day is None else day, weekday=weekday or when.weekday, half=half or when.half
+            )
         elif words[i] == "at" and when.time is None and (found := read_time(words, i + 1)):
             time, end = found
             if when.delay and when.delay[0]:
                 break
             when = replace(when, time=time)
-        elif words[i] == "in" and when.delay is None and (found := _duration(words, i + 1)):
+        elif when.delay is None and (found := _delay(words, i)):
             seconds, days, end = found
             if when.time and seconds:
                 break
             when = replace(when, delay=(seconds, days))
-        # "tomorrow 9 PM": after a day, a time that cannot be anything else needs no "at"
-        elif when.day is not None and when.time is None and (found := read_time(words, i)) and found[0].exact:
+        # "remind me 5 PM", "tomorrow 9 AM"
+        elif (
+            when.time is None and not (when.delay and when.delay[0])
+            and (found := read_time(words, i)) and _clear_without_at(words[i : found[1]], when.dated)
+        ):
             time, end = found
-            when = replace(when, time=time)
+            when = replace(when, time=time, bare=True)
         else:
             break
         i = end
     return (when, i) if i > start else None
+
+
+def _without_politeness(words: list[str], end: int) -> int:
+    """Where `words[:end]` ends once "please" and the like, and punctuation, are left off."""
+    for polite in _POLITE:
+        if words[max(end - len(polite), 0) : end] == polite:
+            end -= len(polite)
+    while end and words[end - 1] in _PUNCTUATION:
+        end -= 1
+    return end
 
 
 def _last_when(words: list[str], first: int) -> tuple[_When, int] | None:
@@ -181,16 +265,22 @@ def _last_when(words: list[str], first: int) -> tuple[_When, int] | None:
         for start in range(first, end):
             found = _when(words[:end], start)
             if found and found[1] == end:
+                if found[0].bare and start and words[start - 1] in _IN_THE_TEXT:
+                    return None
                 return found[0], start
-        shorter = end
-        for polite in _POLITE:
-            if words[max(shorter - len(polite), 0) : shorter] == polite:
-                shorter -= len(polite)
-        while shorter and words[shorter - 1] in _PUNCTUATION:
-            shorter -= 1
+        shorter = _without_politeness(words, end)
         if shorter == end:
             return None
         end = shorter
+
+
+def _repeats(words: list[str], start: int, end: int) -> bool:
+    """Whether "every day" or the like stands next to the time, or at either end."""
+    for part in (words[: _without_politeness(words, len(words))], words[start:end]):
+        said = " ".join(word for word in part if word not in _PUNCTUATION)
+        if _REPEAT_FIRST.match(said) or _REPEAT_LAST.search(said):
+            return True
+    return False
 
 
 def _split(words: list[str]) -> tuple[_When | None, int, int]:
@@ -198,13 +288,14 @@ def _split(words: list[str]) -> tuple[_When | None, int, int]:
     start, end = 0, len(words)
     if leading := _when(words, 0):
         when, start = leading
-        if when.time and _OTHER_DAY_AFTER.match(" ".join(words[start:])):
-            return None, start, end
         if not (when.time or when.delay) and (last := _last_when(words, start)):  # only a day so far
             later, i = last
-            if later.day is None:
-                when = replace(later, day=when.day, half=when.half or later.half)
+            if not later.dated:
+                when = replace(later, day=when.day, weekday=when.weekday, half=when.half or later.half)
                 end = i
+        rest = " ".join(words[start:])
+        if when.time and (_OTHER_DAY_AFTER.match(rest) or (when.weekday and _DATE.match(rest))):
+            return None, start, end
     elif last := _last_when(words, 0):
         when, end = last
     else:
@@ -232,13 +323,24 @@ def _first_after(moments: list[datetime], now: datetime) -> datetime | None:
     return None
 
 
+def _on_day(day: int, half: str, time: TimeOfDay, now: datetime) -> datetime | None:
+    """The time on the day that many days from now; None when it has passed."""
+    moments = _moments(now.date() + timedelta(days=day), time)
+    # "tonight at 1" and "today at midnight" come after the evening of that day
+    small_hours = half == "night" and time.hour < 5
+    still_night = day == 0 and now.hour < 5 and _first_after(moments, now)
+    if (small_hours and not still_night) or (day == 0 and time.exact and (time.hour, time.minute) == (0, 0)):
+        moments = _moments(now.date() + timedelta(days=day + 1), time)
+    return _first_after(moments, now)
+
+
 def _due(when: _When, now: datetime) -> datetime | Outcome:
     day, time = when.day, when.time
     if when.delay:
         seconds, days = when.delay
         if seconds > FURTHEST_S or days > FURTHEST_S / 86400:
             return FAR
-        if not (seconds or days) or day is not None or (time and (seconds or not days)):
+        if not (seconds or days) or when.dated or (time and (seconds or not days)):
             return NO_TIME
         later = now + timedelta(days=days)
         if not time:
@@ -246,17 +348,16 @@ def _due(when: _When, now: datetime) -> datetime | Outcome:
         day = int(days)
     if time is None or (time := in_half(time, when.half)) is None:
         return NO_TIME
-    today = now.date()
+    if when.weekday:
+        number, never_today = when.weekday
+        day = (number - now.weekday()) % 7 or (7 if never_today else 0)
+        # "on Wednesday" said on a Wednesday is today only while the time is still ahead
+        return _on_day(day, when.half, time, now) or _on_day(day or 7, when.half, time, now) or PAST
     if day is None:
+        today = now.date()
         found = (_first_after(_moments(today + timedelta(days=n), time), now) for n in (0, 1))
         return next(moment for moment in found if moment)
-    moments = _moments(today + timedelta(days=day), time)
-    # "tonight at 1" and "today at midnight" come after the evening of that day
-    small_hours = when.half == "night" and time.hour < 5
-    still_night = day == 0 and now.hour < 5 and _first_after(moments, now)
-    if (small_hours and not still_night) or (day == 0 and time.exact and (time.hour, time.minute) == (0, 0)):
-        moments = _moments(today + timedelta(days=day + 1), time)
-    return _first_after(moments, now) or PAST
+    return _on_day(day, when.half, time, now) or PAST
 
 
 def _clean(text: str) -> str:
@@ -291,6 +392,8 @@ def read_reminder(text: str, now: datetime) -> Reminder | Outcome | None:
     while words and words[-1] in _PUNCTUATION:
         words.pop()
     when, start, end = _split(words)
+    if _repeats(words, start, end):
+        return REPEATS
 
     while start < end and words[start] in _PUNCTUATION:
         start += 1
@@ -313,7 +416,7 @@ def _when_words(due: datetime, now: datetime) -> str:
     ahead = (due.date() - now.date()).days
     day = {-1: "yesterday", 0: "today", 1: "tomorrow"}.get(ahead)
     if day is None:
-        day = f"on {due.day} {MONTHS[due.month - 1]}" + (f" {due.year}" if due.year != now.year else "")
+        day = f"on {due.day} {MONTHS[due.month - 1]}" + (f" {due.year}" if due.year != now.year and ahead > 7 else "")
     return f"{day} at {due.hour % 12 or 12}:{due.minute:02} {'AM' if due.hour < 12 else 'PM'}"
 
 
