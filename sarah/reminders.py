@@ -81,7 +81,9 @@ _NTH = r"(?: (?:st|nd|rd|th))?"
 # a day that cannot be read, beside the time: taking the time alone would pick the wrong day
 _OTHER_DAY = (
     rf"(?:(?:on|next|this|every) (?:{_WEEKDAY})|next (?:week|month|year)"
-    rf"|on (?:the )?(?:\d+{_NTH}(?: (?:of )?(?:{_MONTH}))?|(?:{_MONTH}) \d+{_NTH}))"
+    rf"|on (?:the )?(?:\d+{_NTH} (?:of )?(?:{_MONTH})|(?:{_MONTH}) \d+{_NTH})"
+    # a day of the month by itself, but not "on the 2nd floor"
+    r"|on the \d+ (?:st|nd|rd|th)(?= (?:to|that|about|and|,)(?: |$)|$))"
 )
 _OTHER_DAY_BEFORE = re.compile(rf"(?:^| ){_OTHER_DAY}$")
 _OTHER_DAY_AFTER = re.compile(rf"{_OTHER_DAY}(?: |$)")

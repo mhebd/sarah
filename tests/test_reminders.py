@@ -106,6 +106,7 @@ def at(day, hour, minute=0, month=12, year=2026):
         ("remind me to say please at 5", at(30, 17), "say please"),
         ("remind me, at 5, to call Rahim.", at(30, 17), "call Rahim"),
         ("remind me at 5 and call Rahim", at(30, 17), "call Rahim"),
+        ("remind me at 5 on the 2nd floor to meet", at(30, 17), "on the 2nd floor to meet"),
         ("remind me today evening at 6 to walk", at(30, 18), "walk"),
         ("remind me tomorrow at 9 in the morning to walk", at(31, 9), "walk"),
     ],
@@ -160,6 +161,7 @@ def test_what_is_no_reminder(said):
         ("remind me at 5 on Friday to call", NO_TIME),
         ("remind me to call next week at 5", NO_TIME),
         ("remind me to call on the 5th at 5", NO_TIME),
+        ("remind me at 5 on the 5th to call", NO_TIME),
         ("remind me to call on 5 January at 5", NO_TIME),
         ("remind me at 5", NO_TEXT),
         ("remind me at 5 to.", NO_TEXT),
@@ -481,3 +483,13 @@ def test_a_file_damaged_while_running_is_set_aside_before_the_next_write(store, 
 
 def test_where_they_are_kept():
     assert reminders.default_path().parts[-4:] == (".local", "share", "sarah", "reminders.json")
+
+
+@pytest.mark.parametrize(
+    "said",
+    ["for me . " * 60, "in 1 minute and " * 37, "in the morning " * 40, "please " * 85, "at 5 " * 120, "1 " * 299],
+)
+def test_the_longest_input_is_quick(said):
+    began = time.monotonic()
+    read_reminder("remind me x " + said, NOW)
+    assert time.monotonic() - began < 0.5
