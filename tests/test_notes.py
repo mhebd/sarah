@@ -37,6 +37,17 @@ LEADS_OUT = Outcome(False, "Your notes file leads out of your home folder, so I 
         ("can you take a note for me", ""),
         ("write down:", ""),
         ("make a note that", ""),
+        ("make a note of this", ""),
+        ("take a note of that please", ""),
+        ("take a note of it.", ""),
+        ("note this down", ""),
+        ("Can you note that down?", ""),
+        ("write it down", ""),
+        ("write down this", ""),
+        ("note this down: the code is 4411", "the code is 4411"),
+        ("make a note of this, call mum", "call mum"),
+        ("make a note of this week's targets", "of this week's targets"),
+        ("write down this is the last one", "this is the last one"),
     ],
 )
 def test_what_the_note_says(said, text):

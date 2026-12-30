@@ -288,6 +288,12 @@ class Dictation:
         return self
 
 
+@pytest.mark.parametrize("said", ["make a note of this", "note this down", "take a note of that"])
+def test_asking_for_a_note_of_this_waits_for_the_words(noting, said):
+    rig = command([f"Sarah {said}"], actions=noting.actions)
+    assert rig.said == ["Go ahead"] and rig.assistant.state == "dictating" and written(noting) == ""
+
+
 def test_a_note_in_two_steps(noting):
     d = Dictation(noting)
     assert d.rig.said == ["Go ahead"] and d.rig.assistant.state == "dictating" and d.rig.flushes == 1

@@ -19,11 +19,13 @@ NONE = Outcome(False, "There are no notes yet")
 NOT_OPENED = Outcome(False, "I couldn't open your notes")
 
 _REQUEST = re.compile(
-    r"\W*(?:(?:please|can you|could you|hey)\b\W*)*(?:take a note|make a note|note down|write down)(?![\w'’-])(.*)",
+    r"\W*(?:(?:please|can you|could you|hey)\b\W*)*(?:take a note|make a note|(?:note|write) (?:(?:this|that|it) )?down)(?![\w'’-])(.*)",
     re.IGNORECASE | re.DOTALL,
 )
 _BEFORE = " ,.:;!?-—–"
 _POLITE = r"(?:please|for me)(?=\s*(?:[,.:!?]|$))"  # only when set apart: "please call the bank" is a note
+# "a note of this" with nothing more means what is about to be said
+_THIS = r"(?:of )?(?:this|that|it)(?=\s*(?:(?:please|for me)\s*)?(?:[,.:!?]|$))"
 
 
 def note_text(said: str) -> str | None:
@@ -32,7 +34,7 @@ def note_text(said: str) -> str | None:
     if not asked:
         return None
     text = asked[1].lstrip(_BEFORE)
-    for filler in (_POLITE, r"that(?![\w'’])", _POLITE):
+    for filler in (_POLITE, _THIS, r"that(?![\w'’])", _POLITE):
         text = re.sub(rf"^{filler}", "", text, flags=re.IGNORECASE).lstrip(_BEFORE)
     return text.rstrip(" .,;:")
 

@@ -30,7 +30,7 @@ SARAH herself still makes no network call and runs no shell. Commands are spoken
 
 ## Notes
 - "take a note buy milk and eggs" (also "make a note", "note down", "write down", and ": " or "that" after it): added in one go.
-- "take a note" alone: SARAH says "Go ahead", then takes down what is said next, without needing her name, until 2 seconds of silence or 60 seconds. Nothing said within 8 seconds: "I didn't hear a note". "Never mind" or "cancel" as the whole note drops it.
+- "take a note" alone (also "make a note of this", "note this down"): SARAH says "Go ahead", then takes down what is said next, without needing her name, until 2 seconds of silence or 60 seconds. Nothing said within 8 seconds: "I didn't hear a note". "Never mind" or "cancel" as the whole note drops it.
 - Added to `SARAH notes.md` in the user's Documents folder (home if there is none) as a line with the date and time. Only ever added to, never rewritten; mode 600 when created. Reply: "Noted: buy milk and eggs".
 - "open my notes" opens that file with the default app; if there is none: "There are no notes yet".
 
