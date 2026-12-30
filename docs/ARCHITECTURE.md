@@ -98,7 +98,7 @@ The window is a separate program; SARAH does not need it to run. It writes `~/.c
 
 | Module | Job |
 |---|---|
-| `settings_window.py` | draws the window and forwards; no rules of its own |
+| `settings_window.py` | draws the window and forwards; no rules of its own. A second launch brings the first one's window forward, and `--teach=TEXT` opens the add-correction dialog in it, unless a dialog or a retraining is in the way |
 | `settings_model.py` | what the window shows and saves; the restart delay |
 | `examples.py` | an example of every command, shown by the "Commands" button; a test parses each one |
 | `service.py` | the login service, menu entry, listening lock and ready marker |

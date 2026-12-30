@@ -111,3 +111,9 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 10. "Set a timer for 1 minute", turn SARAH off and on after it has passed: it is announced when she starts.
 11. "Open Downloads", "open Documents folder": the file manager shows them.
 12. "What time is it", "what's the date", "battery", with an English and a Bangla voice.
+
+## Corrections (by hand)
+
+1. In SARAH Settings, under Corrections, press Add: hears "mix song", understand "next song". With music playing, say "Sarah, mix song": the next song starts.
+2. Try "close terminal" as the command to understand: Add stays greyed out, and says why.
+3. Remove it, and say it again: a popup says what was heard.

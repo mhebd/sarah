@@ -6,7 +6,9 @@ import pytest
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
+
+import sarah.settings_window as sw
 
 from sarah.apps import App
 from sarah.config import load_config
@@ -353,3 +355,173 @@ def test_reading_commands_leaves_a_retraining_alone(tmp_path):
     rig.window.commands_dialog.force_close()
     assert rig.retraining.log == [] and rig.window._training_dialog is training
     assert not rig.window.speak.is_sensitive() and rig.window._training
+
+
+def group_of(widget):
+    while not isinstance(widget, Adw.PreferencesGroup):
+        widget = widget.get_parent()
+    return widget
+
+
+def test_corrections_are_listed_added_and_removed(tmp_path):
+    rig = Rig(tmp_path, '[corrections]\n"a <b> & c" = "pause"\n"pause" = "next song"\n')
+    window = rig.window
+    rows = window.correction_rows
+    assert [row.get_title() for row in rows] == ["a <b> & c", "pause"]
+    assert rows[0].get_subtitle() == "Understood as “pause”"
+    assert rows[1].get_subtitle() == "Not used: SARAH already understands that."
+    assert all(not row.get_use_markup() and row.get_title_lines() == 0 for row in rows)
+    group = group_of(rows[0])
+    assert group.get_title() == "Corrections" and "nickname" in group.get_description()
+    window.add_correction("Hey Sarah, mix song.", "next song")
+    assert [row.get_title() for row in window.correction_rows] == ["a <b> & c", "mix song", "pause"]
+    window.remove_correction("pause")
+    assert rig.saved().corrections == {"a <b> & c": "pause", "mix song": "next song"}
+    rig.wait()
+    assert rig.service.calls == ["restart"]
+
+
+def test_a_refused_correction_says_why_and_restarts_nothing(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.add_correction("mix song", "close code")
+    assert "never close" in rig.window.last_message
+    rig.wait()
+    assert rig.service.calls == [] and rig.saved().corrections == {}
+
+
+def test_corrections_are_disabled_while_the_file_is_damaged(tmp_path):
+    window = Rig(tmp_path, "voice = = 1\n").window
+    assert not window._correction_group.is_sensitive()
+
+
+def test_the_add_dialog_checks_as_you_type(tmp_path):
+    rig = Rig(tmp_path)
+    window = rig.window
+    dialog = window.ask_correction()
+    heard, meant = window.correction_fields
+    assert (heard.get_title(), meant.get_title()) == ("When SARAH hears", "Understand")
+    assert heard.get_activates_default() and meant.get_activates_default()
+    assert dialog.get_default_response() == "add"
+    example = meant.get_ancestor(Adw.PreferencesGroup).get_description()
+    assert "“next song”" in example and "Hey Sarah" in example
+    assert not dialog.get_response_enabled("add")
+    heard.set_text("mix song")
+    assert not dialog.get_response_enabled("add") and window.correction_note.get_label() == ""
+    meant.set_text("close <code>")
+    assert not dialog.get_response_enabled("add") and "never close" in window.correction_note.get_label()
+    meant.set_text("sing <b>")
+    assert "“sing b” is not a command" in window.correction_note.get_label()
+    assert not window.correction_note.get_use_markup() and window.correction_note.get_wrap()
+    meant.set_text("next song")
+    assert dialog.get_response_enabled("add") and window.correction_note.get_label() == ""
+    assert not rig.model.user_path.exists()  # nothing is saved before Add
+    dialog.emit("response", "add")
+    assert rig.saved().corrections == {"mix song": "next song"}
+
+
+def test_cancelling_the_add_dialog_saves_nothing(tmp_path):
+    rig = Rig(tmp_path)
+    dialog = rig.window.ask_correction("mix song")
+    rig.window.correction_fields[1].set_text("next song")
+    dialog.emit("response", "cancel")
+    assert not rig.model.user_path.exists()
+
+
+def test_the_add_button_opens_an_empty_dialog(tmp_path):
+    window = Rig(tmp_path).window
+    header = next(w for w in descendants(window._correction_group) if isinstance(w, Gtk.Button) and w.get_label() == "Add")
+    header.emit("clicked")
+    assert [field.get_text() for field in window.correction_fields] == ["", ""]
+
+
+def test_teaching_opens_the_dialog_with_what_was_heard(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.teach("Hey Sarah, mix song.")
+    assert [field.get_text() for field in rig.window.correction_fields] == ["mix song", ""]
+    assert not rig.model.user_path.exists()
+
+
+def test_teaching_takes_a_limited_length(tmp_path):
+    window = Rig(tmp_path).window
+    window.teach("x" * 5000)
+    assert window.correction_fields[0].get_text() == "x" * 200
+
+
+@pytest.mark.parametrize("state", ["another dialog", "retraining", "damaged file"])
+def test_teaching_disturbs_nothing(tmp_path, state):
+    held = []
+    rig = Rig(
+        tmp_path, "voice = = 1\n" if state == "damaged file" else None,
+        background=lambda work, done: held.append((work, done)),
+    )
+    if state == "retraining":
+        rig.window.start_retraining()
+    if state == "another dialog":
+        rig.window.get_visible_dialog = lambda: object()
+    training = rig.window._training_dialog
+    rig.window.teach("mix song")
+    assert rig.window.correction_fields is None
+    assert rig.window._training_dialog is training and rig.retraining.log == []
+
+
+class Line:
+    def __init__(self, **options):
+        self.options = GLib.VariantDict.new(None)
+        for name, value in options.items():
+            self.options.insert_value(name, GLib.Variant("s", value))
+
+    def get_options_dict(self):
+        return self.options
+
+
+def test_a_first_and_a_second_start_reach_one_window(monkeypatch, tmp_path):
+    seen = []
+
+    class Window:
+        def present(self):
+            seen.append("present")
+
+        def teach(self, heard):
+            seen.append(("teach", heard))
+
+        def poll(self):
+            return False
+
+    class Application:
+        def __init__(self, **options):
+            seen.append(("flags", options["flags"]))
+            self.handlers, self.window = {}, None
+
+        def add_main_option(self, name, *rest):
+            seen.append(("option", name))
+
+        def connect(self, signal, handler):
+            self.handlers[signal] = handler
+
+        def get_active_window(self):
+            return self.window
+
+        def run(self, argv):
+            seen.append(("argv", argv[1:]))
+            self.handlers["command-line"](self, Line(teach="mix song"))
+            self.handlers["command-line"](self, Line())  # a second launch, from the menu
+            self.handlers["command-line"](self, Line(teach="--a <b>"))
+            return 0
+
+    def build(app, *args):
+        seen.append("built")
+        app.window = Window()
+        return app.window
+
+    monkeypatch.setattr(sw.Adw, "Application", Application)
+    monkeypatch.setattr(sw, "build_window", build)
+    monkeypatch.setattr(sw, "Retraining", lambda *a: None)
+    monkeypatch.setattr(sw.GLib, "timeout_add_seconds", lambda *a: 0)
+    assert sw.run_window(tmp_path / "d", tmp_path / "u", tmp_path / "v", "mix song") == 0
+    assert seen == [
+        ("flags", Gio.ApplicationFlags.HANDLES_COMMAND_LINE), ("option", "teach"), ("argv", ["--teach=mix song"]),
+        "built", "present", ("teach", "mix song"), "present", "present", ("teach", "--a <b>"),
+    ]
+    seen.clear()
+    assert sw.run_window(tmp_path / "d", tmp_path / "u", tmp_path / "v") == 0
+    assert ("argv", []) in seen

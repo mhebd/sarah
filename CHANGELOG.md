@@ -35,3 +35,4 @@
 - SARAH Settings has switches for "Volume and media", "Screen and notifications" and "Time, battery and timers", and "Move windows" is now "Move and switch windows".
 - Commands spoken with a Bangla accent are heard a little better (the recogniser searches harder).
 - Corrections: when SARAH mishears a phrase, she can be told which command was meant (a `[corrections]` table in your settings).
+- A "Corrections" list in SARAH Settings; `python -m sarah settings --teach=TEXT` opens it with the phrase filled in.

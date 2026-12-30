@@ -193,3 +193,14 @@ def test_the_real_actions_are_wired_to_their_modules():
     assert (actions.screenshot, actions.lock) == (cli.desktop.screenshot, cli.desktop.lock)
     assert (actions.time, actions.date, actions.battery) == (cli.facts.time_now, cli.facts.date_today, cli.facts.battery)
     assert (actions.find_folder, actions.open_folder) == (cli.folders.find, cli.folders.open_folder)
+
+
+def test_settings_takes_the_text_to_teach(monkeypatch):
+    opened = []
+    window = types.ModuleType("sarah.settings_window")
+    window.run_window = lambda *arguments: opened.append(arguments[3:]) or 0
+    monkeypatch.setitem(sys.modules, "sarah.settings_window", window)
+    assert cli.main(["settings", "--teach=mix song"]) == 0
+    assert cli.main(["settings", "--teach=--help me"]) == 0
+    assert cli.main(["settings"]) == 0
+    assert opened == [("mix song",), ("--help me",), ()]

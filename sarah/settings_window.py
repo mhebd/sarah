@@ -7,11 +7,12 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from sarah import service as sarah_service
 from sarah.config import ConfigError
 from sarah.examples import GROUPS
+from sarah.intent import MAX_TEACH, Refused, phrase
 from sarah.settings_model import Debouncer, SettingsModel, offset_for, position_for
 from sarah.replies import TEST_SENTENCES
 from sarah.speech import Speaker
@@ -78,6 +79,8 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._training_dialog = None
         self.commands_dialog = None
         self.command_rows: list[Adw.ActionRow] = []
+        self.correction_fields: tuple[Adw.EntryRow, Adw.EntryRow] | None = None  # of the last add dialog
+        self.correction_note: Gtk.Label | None = None
         self._build()
         self.connect("close-request", lambda _: self._on_close())
         # open with nothing selected: a stray Space must not switch the microphone
@@ -146,7 +149,15 @@ class SettingsWindow(Adw.ApplicationWindow):
         self._nickname_group.set_header_suffix(_button("Add", self._ask_nickname, css_classes=["flat"]))
         self.nickname_rows: list[Adw.ActionRow] = []
 
-        self._config_groups = (voice_group, wake_group, task_group, self._nickname_group)
+        self._correction_group = Adw.PreferencesGroup(
+            title="Corrections",
+            description="What SARAH mishears, and the command you meant. "
+            "For an app name she mishears, add an app nickname instead.",
+        )
+        self._correction_group.set_header_suffix(_button("Add", self.ask_correction, css_classes=["flat"]))
+        self.correction_rows: list[Adw.ActionRow] = []
+
+        self._config_groups = (voice_group, wake_group, task_group, self._nickname_group, self._correction_group)
         for group in (self.general, *self._config_groups):
             page.add(group)
 
@@ -208,6 +219,7 @@ class SettingsWindow(Adw.ApplicationWindow):
                 for task in TASKS:
                     self.tasks[task.key].set_active(config.tasks.get(task.key, True))
                 self._show_nicknames()
+                self._show_corrections()
         finally:
             self._loading = False
         self._show_state()
@@ -221,6 +233,16 @@ class SettingsWindow(Adw.ApplicationWindow):
             row.add_suffix(_button("Remove", lambda said=spoken: self.remove_nickname(said), css_classes=["flat"]))
             self._nickname_group.add(row)
             self.nickname_rows.append(row)
+
+    def _show_corrections(self) -> None:
+        for row in self.correction_rows:
+            self._correction_group.remove(row)
+        self.correction_rows = []
+        for heard, meant, problem in self._model.corrections():
+            row = _row(Adw.ActionRow, heard, f"Not used: {problem}" if problem else f"Understood as “{meant}”")
+            row.add_suffix(_button("Remove", lambda said=heard: self.remove_correction(said), css_classes=["flat"]))
+            self._correction_group.add(row)
+            self.correction_rows.append(row)
 
     def _show_state(self) -> None:
         """The banner, the status line and what can be used right now."""
@@ -377,6 +399,67 @@ class SettingsWindow(Adw.ApplicationWindow):
         dialog.connect("response", answered)
         dialog.present(self)
 
+    def add_correction(self, heard: str, understand: str) -> None:
+        try:
+            if self._change(lambda: self._model.add_correction(heard, understand)):
+                self._show_settings()
+        except Refused as refused:
+            self._message(str(refused))
+
+    def remove_correction(self, heard: str) -> None:
+        if self._change(lambda: self._model.remove_correction(heard)):
+            self._show_settings()
+
+    def ask_correction(self, heard: str = "") -> Adw.AlertDialog:
+        """The add dialog. "Add" works only for what may be taught, so typing is never lost."""
+        said = Adw.EntryRow(title="When SARAH hears", activates_default=True)
+        meant = Adw.EntryRow(title="Understand", activates_default=True)
+        said.set_text(heard)
+        fields = Adw.PreferencesGroup(
+            description="Type the command without “Hey Sarah”, for example “next song” or “open Files”."
+        )
+        fields.add(said)
+        fields.add(meant)
+        note = Gtk.Label(wrap=True, xalign=0, css_classes=["error"])
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.append(fields)
+        box.append(note)
+        dialog = Adw.AlertDialog(heading="Add a correction", extra_child=box)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("add", "Add")
+        dialog.set_default_response("add")
+        dialog.set_focus(meant if heard else said)
+
+        def check(*_):
+            try:
+                problem = self._model.check_correction(said.get_text(), meant.get_text())
+            except (OSError, ConfigError) as error:
+                problem = str(error)
+            dialog.set_response_enabled("add", problem is None)
+            # nothing to complain of before both have been typed in
+            typed = said.get_text().strip() and meant.get_text().strip()
+            note.set_label(problem if problem and typed else "")
+
+        said.connect("changed", check)
+        meant.connect("changed", check)
+        check()
+
+        def answered(_, response):
+            if response == "add":
+                self.add_correction(said.get_text(), meant.get_text())
+
+        dialog.connect("response", answered)
+        self.correction_fields, self.correction_note = (said, meant), note
+        if self.get_visible():
+            dialog.present(self)
+        return dialog
+
+    def teach(self, heard: str) -> None:
+        """From a popup's button: the add dialog with what was heard, unless that would disturb."""
+        if self._training or self.get_visible_dialog() is not None or self._model.config() is None:
+            return
+        self.ask_correction(phrase(heard[:MAX_TEACH]))
+
     def test_voice(self) -> None:
         voice = VOICES[self.voice.get_selected()]
         speaker = self._make_speaker(voice.key)
@@ -529,18 +612,25 @@ def build_window(app, model, service, retraining, speaker, **hooks) -> SettingsW
     return SettingsWindow(app, model, service, retraining, speaker, **hooks)
 
 
-def run_window(defaults_path: Path, user_path: Path, voiceprint_path: Path) -> int:
-    app = Adw.Application(application_id=APPLICATION_ID)
+def run_window(defaults_path: Path, user_path: Path, voiceprint_path: Path, teach: str | None = None) -> int:
+    """Open the window, or bring the open one forward; `teach` is heard text to make a correction of."""
+    app = Adw.Application(application_id=APPLICATION_ID, flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+    app.add_main_option("teach", 0, GLib.OptionFlags.NONE, GLib.OptionArg.STRING, "Teach what was heard", "TEXT")
 
-    def activate(app):
+    def command_line(app, line) -> int:
+        """Every launch ends up here, in the first one's process."""
         window = app.get_active_window()
-        if window is None:  # a second launch only brings the first forward
+        if window is None:
             window = build_window(
                 app, SettingsModel(defaults_path, user_path, voiceprint_path), sarah_service,
                 Retraining(voiceprint_path, sarah_service.LOCK_PATH), Speaker,
             )
             GLib.timeout_add_seconds(2, window.poll)
         window.present()
+        heard = line.get_options_dict().lookup_value("teach", GLib.VariantType("s"))
+        if heard is not None:
+            window.teach(heard.get_string())
+        return 0
 
-    app.connect("activate", activate)
-    return app.run([])
+    app.connect("command-line", command_line)
+    return app.run(["sarah-settings", *([] if teach is None else [f"--teach={teach}"])])

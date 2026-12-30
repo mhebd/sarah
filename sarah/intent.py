@@ -359,6 +359,9 @@ def _plain(words: list[str]) -> str:
     return "" if said == "hey" else said
 
 
+MAX_TEACH = 200  # characters of heard text taken for teaching; a command is far shorter
+
+
 def phrase(text: str) -> str:
     """What was heard after the name, as corrections compare it."""
     return _plain(_after_name(_words(text)))

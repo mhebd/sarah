@@ -80,7 +80,11 @@ While SARAH listens she shows an icon in the top bar, with "SARAH Settings…" a
 
 ## Settings window
 
-Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown after a command that worked, retrains your voice, turns tasks on or off and edits app nicknames. The **Commands** button at the top lists every command, with what to say. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
+Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or run `python -m sarah settings`. It switches listening, start-at-login and the desktop's microphone icon, picks the voice and sensitivity, turns off the popup shown after a command that worked, retrains your voice, turns tasks on or off and edits app nicknames and corrections. The **Commands** button at the top lists every command, with what to say. SARAH restarts for a few seconds after a change. Your choices are kept in `~/.config/sarah/config.toml`.
+
+## When she mishears
+
+If SARAH keeps hearing one phrase wrongly, add it under **Corrections** in SARAH Settings: "when SARAH hears *mix song*, understand *next song*". The whole phrase after "Sarah" has to match; capitals, punctuation and "please" do not matter. A correction is used only when what she heard is not a command, so it never changes one that works, and it can never close or quit anything. If it is an app's name that she mishears ("couldn't find for fox"), give the app the nickname "for fox" instead.
 
 ## Voices
 

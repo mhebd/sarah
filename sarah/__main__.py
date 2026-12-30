@@ -164,7 +164,8 @@ def main(argv: list[str] | None = None) -> int:
     commands.add_parser("train", help="teach SARAH your voice")
     commands.add_parser("wake-test", help="show when SARAH wakes, for tuning")
     commands.add_parser("install-service", help="set SARAH to start at login")
-    commands.add_parser("settings", help="open the settings window")
+    settings = commands.add_parser("settings", help="open the settings window")
+    settings.add_argument("--teach", metavar="TEXT", help="open it to correct what was heard")
     commands.add_parser("tray", help="the tray icon; SARAH starts it herself")
     args = parser.parse_args(argv)
     try:
@@ -183,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "settings":
             from sarah.settings_window import run_window  # loads the window toolkit
 
-            return run_window(CONFIG_PATH, USER_CONFIG_PATH, VOICEPRINT_PATH)
+            teach = [] if args.teach is None else [args.teach]
+            return run_window(CONFIG_PATH, USER_CONFIG_PATH, VOICEPRINT_PATH, *teach)
         if args.command == "setup":
             return setup()
         if args.command == "train":
