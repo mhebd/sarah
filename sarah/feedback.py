@@ -4,6 +4,9 @@ import subprocess
 
 from sarah.replies import in_language
 
+# for an ended timer, as the voice may be off; fixed arguments only
+CHIME = ["canberra-gtk-play", "--id=alarm-clock-elapsed"]
+
 
 class Feedback:
     def __init__(self, voice: bool, run=subprocess.run, speak=None, popup_on_open: bool = True, language: str = "en"):
@@ -25,6 +28,9 @@ class Feedback:
         if self._popup_on_open:
             self.notify(message)
         self._voiced(message)
+
+    def chime(self) -> None:
+        self._call(CHIME)
 
     def _voiced(self, message: str) -> None:
         message = in_language(self._language, message)

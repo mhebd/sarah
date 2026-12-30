@@ -68,3 +68,8 @@ def test_open_says_when_it_could_not(tmp_path):
     assert open_folder(Folder("Music", str(tmp_path)), launch=raises) is False
     assert open_folder(Folder("Music", str(tmp_path)), launch=lambda uri: False) is False
     assert open_folder(Folder("Music", str(tmp_path / "gone")), launch=lambda uri: True) is False
+
+
+def test_knows_the_names_of_the_folders():
+    assert all(folders.is_folder_name(name) for name in ("downloads", "Download", " home ", "videos"))
+    assert not any(folders.is_folder_name(name) for name in ("", "shared", "color switcher"))

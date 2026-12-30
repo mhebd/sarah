@@ -36,7 +36,15 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/stt.py` | command audio to text | faster-whisper |
 | `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount | none |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
-| `sarah/feedback.py` | popup and speech | `notify-send`, `spd-say` |
+| `sarah/feedback.py` | popup, speech and the timer sound | `notify-send`, `spd-say`, `canberra-gtk-play` |
+| `sarah/windows.py` | what to ask of the window extension | `gi` (Gio) |
+| `sarah/outcome.py` | what an everyday action reports back, and their D-Bus call | `gi` (Gio) |
+| `sarah/sound.py` | volume and mute | `wpctl` |
+| `sarah/media.py` | players, over MPRIS; only whether each is playing is read | `gi` (Gio) |
+| `sarah/desktop.py` | brightness, dark mode, do not disturb, screenshot, lock | `gi` (Gio), the desktop portal |
+| `sarah/timers.py` | timers, kept as end times in a file | standard library |
+| `sarah/facts.py` | time, date, battery | `gi` (Gio), UPower |
+| `sarah/folders.py` | your own folders | `gi` (GLib, Gio) |
 
 ## Voice training
 
@@ -66,7 +74,7 @@ On GNOME Wayland, asking for an app that is already open may only show an "is re
 | No second display | SARAH says so, and still uses a workspace asked for |
 | Wake phrase, then nothing | back to idle after about 5 s |
 | "Sarah" not in the words | nothing happens (`--explain` shows a popup) |
-| Not an "open" command | popup showing what was heard, no voice |
+| Not a command, or "go to" something that is no app | popup showing what was heard, no voice |
 | App not found | SARAH says so, launches nothing |
 | Damaged user settings (`~/.config/sarah/config.toml`, which overrides `config.toml` key by key) | popup naming the file; no restart |
 | Microphone or model failure | popup with the reason; the service restarts, and gives up after 5 failures in 5 minutes |
@@ -109,4 +117,12 @@ Each deliberate start or restart first clears systemd's start limit, which would
 
 ## Workspaces and displays
 
-Wayland lets no ordinary program move another's windows, so `extension/` is a small GNOME Shell extension that lists, moves, closes, minimizes, maximizes and restores them over D-Bus. All choices are made in `windows.py`: which window, waiting up to 15 s for the new window of an app just opened (3 s before reusing an open one), and what to tell the user. `extension.py` switches on the extension and, from a source folder, copies it to the user's own extensions, which GNOME prefers; the `.deb` installs it system-wide. To try the extension without touching your session, run `gnome-shell --headless --virtual-monitor 1280x720 --virtual-monitor 1024x768` inside `dbus-run-session` with throwaway `HOME` and `XDG_*` folders.
+Wayland lets no ordinary program move another's windows, so `extension/` is a small GNOME Shell extension that lists, moves, resizes, switches to, closes, minimizes, maximizes and restores them, and changes workspace, over D-Bus. All choices are made in `windows.py`: which window, waiting up to 15 s for the new window of an app just opened (3 s before reusing an open one), and what to tell the user. `extension.py` switches on the extension and, from a source folder, copies it to the user's own extensions, which GNOME prefers; the `.deb` installs it system-wide. To try the extension without touching your session, run `gnome-shell --headless --virtual-monitor 1280x720 --virtual-monitor 1024x768` inside `dbus-run-session` with throwaway `HOME` and `XDG_*` folders.
+
+## Everyday commands
+
+`intent.py` matches the whole of what was said against a table of forms; only an app's name is left open. `assistant.py` checks the command's switch and calls the action, which it is given from outside (`Actions`), so tests pass fakes. Each action answers with an `Outcome`: whether it worked, and what to say.
+
+Timers have no threads. While idle, the assistant looks about once a second of audio for ones that have ended, says so, plays a sound, and drops what the microphone picked up meanwhile. Every settings change restarts SARAH, so the end times are kept in a file in the runtime folder.
+
+A folder is opened instead of an app when its name is said with "folder", or when no app or nickname is exactly that name.

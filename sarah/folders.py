@@ -35,9 +35,18 @@ def _special_dir(key: str) -> str | None:
     return GLib.get_user_special_dir(getattr(GLib.UserDirectory, f"DIRECTORY_{key}"))
 
 
+def _said(name: str) -> str:
+    return " ".join(name.casefold().split())
+
+
+def is_folder_name(name: str) -> bool:
+    """Whether `name` is one of the folders, whether or not there is one."""
+    return _said(name) in _NAMES
+
+
 def find(name: str, special=_special_dir, is_dir=os.path.isdir) -> Folder | None:
     """The folder meant by `name`, or None if it names none of these or there is no such folder."""
-    known = _NAMES.get(" ".join(name.casefold().split()))
+    known = _NAMES.get(_said(name))
     if known is None:
         return None
     label, key = known

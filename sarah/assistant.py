@@ -1,19 +1,61 @@
 """The main loop: wait for the wake phrase, take the command, carry it out."""
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Literal
 
 import numpy as np
 
 from sarah.apps import SETTINGS_APP
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
-from sarah.intent import THIS_WINDOW, has_wake_name, is_settings_request, parse
-from sarah.tasks import CLOSE_APPS, MOVE_WINDOWS, OPEN_APPS, WINDOW_SIZE, is_on
+from sarah.folders import Folder, is_folder_name
+from sarah.intent import THIS_WINDOW, clean_name, has_wake_name, is_settings_request, parse
+from sarah.outcome import Outcome
+from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
+from sarah.timers import Timers
 from sarah.windows import WindowsUnavailable
 
 PREROLL_S = 2.0
+TIMER_CHECK_S = 1.0
 # also what happens on the lock screen, where GNOME switches extensions off
 NO_EXTENSION = "I can't control windows right now. If the screen is not locked, run SARAH's install-service again, then log out and in"
-WINDOW_REPLIES = {"close": "Closing", "minimize": "Minimizing", "maximize": "Maximizing", "restore": "Restoring"}
+# commands on one app's window, or the one in use: the switch for each and the reply when it worked
+WINDOW_COMMANDS = {
+    "close": (CLOSE_APPS, "Closing {}"),
+    "minimize": (WINDOW_SIZE, "Minimizing {}"),
+    "maximize": (WINDOW_SIZE, "Maximizing {}"),
+    "restore": (WINDOW_SIZE, "Restoring {}"),
+    "shrink": (WINDOW_SIZE, "Making {} small"),
+    "move": (MOVE_WINDOWS, "Moving {}"),
+    "tile": (MOVE_WINDOWS, "Moving {}"),
+    "switch": (MOVE_WINDOWS, "Switching to {}"),
+}
+SYSTEM_COMMANDS = {
+    "volume": SOUND, "media": SOUND,
+    "brightness": DESKTOP, "dark_mode": DESKTOP, "quiet": DESKTOP, "screenshot": DESKTOP, "lock": DESKTOP,
+    "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS,
+    "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS,
+}
+QUESTIONS = {"time", "date", "battery", "timer_left"}  # their answers are always shown in a popup
+
+
+@dataclass(frozen=True)
+class Actions:
+    """What SARAH does to the computer besides apps and windows; tests pass fakes."""
+
+    volume: Callable[[str, int | None], Outcome]
+    media: Callable[[str], Outcome]
+    brightness: Callable[[str, int | None], Outcome]
+    dark_mode: Callable[[bool], Outcome]
+    quiet: Callable[[bool], Outcome]  # do not disturb
+    screenshot: Callable[[], Outcome]
+    lock: Callable[[], Outcome]
+    time: Callable[[], Outcome]
+    date: Callable[[], Outcome]
+    battery: Callable[[], Outcome]
+    timers: Timers
+    find_folder: Callable[[str], Folder | None]
+    open_folder: Callable[[Folder], bool]
 
 
 def _frames(seconds: float) -> int:
@@ -26,8 +68,11 @@ class Assistant:
     def __init__(
         self, wake, is_speech, transcribe, find_app, launch, feedback, flush, config,
         report=lambda event: None, explain: bool = False, open_settings=lambda: False, windows=None,
+        actions: Actions | None = None,
     ):
         self._windows = windows
+        self._actions = actions
+        self._unchecked = 0  # idle frames since the timers were last looked at
         self._wake = wake
         self._config = config
         self._open_settings = open_settings
@@ -48,6 +93,11 @@ class Assistant:
     def feed(self, frame: np.ndarray) -> None:
         speaking = self._is_speech(frame)
         if self.state == "idle":
+            self._unchecked += 1
+            if self._unchecked >= _frames(TIMER_CHECK_S):
+                self._unchecked = 0
+                if self._announce_timers():
+                    return
             self._preroll.add(frame)
             phrase = self._wake.process(frame, speaking)
             if phrase:
@@ -70,6 +120,19 @@ class Assistant:
         elif too_long or (not self._fresh and self._elapsed >= self._timeout):
             self._report("no command followed")
             self._finish()
+
+    def _announce_timers(self) -> bool:
+        """Say which timers have ended, with a sound as the voice may be off."""
+        ended = self._actions.timers.due() if self._actions else []
+        if not ended:
+            return False
+        self._report("a timer ended")
+        self._feedback.chime()
+        for message in ended:
+            self._feedback.say(message)
+        self._flush()  # SARAH must not hear herself
+        self._finish()
+        return True
 
     def _act(self) -> None:
         text = self._transcribe(np.concatenate(self._audio))
@@ -102,10 +165,14 @@ class Assistant:
             self._feedback.say(OPEN_APPS.off_reply)
         elif command.kind == "open":
             self._open(command)
-        elif command.kind == "move":
-            self._move(command)
-        elif command.kind in WINDOW_REPLIES:
-            self._change(command)
+        elif command.kind in WINDOW_COMMANDS and not self._means_no_app(command):
+            self._on_window(command)
+        elif command.kind == "desktop":
+            self._on_desk(command, WINDOW_SIZE, "Showing the desktop", lambda: self._windows.show_desktop())
+        elif command.kind == "workspace":
+            self._go(command)
+        elif command.kind in SYSTEM_COMMANDS and self._actions:
+            self._system(command)
         else:
             self._report("not a command")
             self._feedback.notify(f"Heard: {text}")
@@ -120,6 +187,9 @@ class Assistant:
         return app
 
     def _open(self, command) -> None:
+        # with a workspace or display asked for, it is an app: folder windows are not placed
+        if self._actions and not (command.workspace or command.display) and self._as_folder(command.name):
+            return
         app = self._find(command.name)
         if app is None:
             return
@@ -152,44 +222,122 @@ class Assistant:
             self._report("could not place the window")
             self._feedback.say(problem)
 
-    def _move(self, command) -> None:
-        self._on_windows(
-            command, MOVE_WINDOWS, "Moving",
-            lambda app_id, name: self._windows.move(app_id, name, command.workspace, command.display),
+    def _as_folder(self, said: str) -> bool:
+        """Open the folder meant by `said`; False if an app is meant."""
+        name = said.removeprefix("my ")
+        asked = name.endswith(" folder")
+        name = name.removesuffix(" folder")
+        if not is_folder_name(name):
+            return False
+        if not asked:  # an app of exactly that name, or one nicknamed so, comes first
+            app = self._find_app(name, True)
+            nicknames = {clean_name(nickname.casefold()) for nickname in self._config.aliases}
+            if app and (app.name.casefold() == name or name in nicknames):
+                return False
+        folder = self._actions.find_folder(name)
+        if folder is None:
+            if asked:
+                self._report("no such folder")
+                self._feedback.say(f"I couldn't find {name}")
+            return asked
+        if self._actions.open_folder(folder):
+            self._report(f"opening {folder.name}")
+            self._feedback.opened(f"Opening {folder.name}")
+        else:
+            self._report(f"could not open {folder.name}")
+            self._feedback.say(f"I couldn't open {folder.name}")
+        return True
+
+    def _means_no_app(self, command) -> bool:
+        """"go to" something that is no app is talk, not a command."""
+        return (
+            command.kind == "switch" and command.option == "go"
+            and not is_settings_request(command.name) and self._find_app(command.name, True) is None
         )
 
-    def _change(self, command) -> None:
-        self._on_windows(
-            command, CLOSE_APPS if command.kind == "close" else WINDOW_SIZE, WINDOW_REPLIES[command.kind],
-            lambda app_id, name: self._windows.act(command.kind, app_id, name, command.every),
-        )
+    def _allowed(self, task) -> bool:
+        if is_on(self._config, task):
+            return True
+        self._report(f"{task.key} is off")
+        self._feedback.say(task.off_reply)
+        return False
 
-    def _on_windows(self, command, task, reply: str, do) -> None:
-        """`do` gets the app's ID (None for the window in use) and name, and returns any problem."""
-        if not is_on(self._config, task):
-            self._report(f"{task.key} is off")
-            self._feedback.say(task.off_reply)
+    def _on_window(self, command) -> None:
+        task, reply = WINDOW_COMMANDS[command.kind]
+        if not self._allowed(task):
             return
         app_id, name = None, "this window"
         if command.name not in THIS_WINDOW:
-            app = SETTINGS_APP if is_settings_request(command.name) else self._find(
-                command.name, exact=command.kind == "close"  # "close the Terminal tab" must not close Terminal
-            )
+            # "close the Terminal tab" must not close Terminal, nor "go to bed" switch to anything
+            exact = command.kind in ("close", "switch")
+            app = SETTINGS_APP if is_settings_request(command.name) else self._find(command.name, exact)
             if app is None:
                 return
             app_id, name = app.id, app.name
+
+        def do():
+            if command.kind == "move":
+                return self._windows.move(app_id, name, command.workspace, command.display)
+            if command.kind == "tile":
+                return self._windows.tile(app_id, name, command.option)
+            if command.kind == "switch":
+                return self._windows.switch(app_id, name)
+            return self._windows.act(command.kind, app_id, name, command.every)
+
+        self._carry_out(command.kind, reply.format(name), do)
+
+    def _on_desk(self, command, task, reply: str, do) -> None:
+        """A window command that names no app."""
+        if self._allowed(task):
+            self._carry_out(command.kind, reply, do)
+
+    def _go(self, command) -> None:
+        step = {"next": 1, "previous": -1}.get(command.option, 0)
+        where = f"the {command.option} workspace" if step else f"workspace {command.workspace}"
+        self._on_desk(
+            command, MOVE_WINDOWS, f"Going to {where}",
+            lambda: self._windows.go_to_workspace(command.workspace, step),
+        )
+
+    def _carry_out(self, kind: str, reply: str, do) -> None:
+        """`do` asks the window extension, and returns any problem."""
         problem = NO_EXTENSION
         if self._windows:
             try:
-                problem = do(app_id, name)
+                problem = do()
             except WindowsUnavailable:
                 pass
         if problem:
-            self._report(f"{command.kind}: not done")
+            self._report(f"{kind}: not done")
             self._feedback.say(problem)
         else:
-            self._report(f"{reply.lower()} {name}")
-            self._feedback.opened(f"{reply} {name}")
+            self._report(reply[0].lower() + reply[1:])
+            self._feedback.opened(reply)
+
+    def _system(self, command) -> None:
+        if not self._allowed(SYSTEM_COMMANDS[command.kind]):
+            return
+        actions = self._actions
+        outcome = {
+            "volume": lambda: actions.volume(command.option, command.amount),
+            "media": lambda: actions.media(command.option),
+            "brightness": lambda: actions.brightness(command.option, command.amount),
+            "dark_mode": lambda: actions.dark_mode(command.option == "on"),
+            "quiet": lambda: actions.quiet(command.option == "on"),
+            "screenshot": actions.screenshot,
+            "lock": actions.lock,
+            "time": actions.time,
+            "date": actions.date,
+            "battery": actions.battery,
+            "timer": lambda: actions.timers.start(command.amount),
+            "cancel_timer": actions.timers.cancel,
+            "timer_left": actions.timers.left,
+        }[command.kind]()
+        self._report(f"{command.kind}: {'done' if outcome.ok else 'not done'}")
+        if outcome.ok and command.kind not in QUESTIONS:
+            self._feedback.opened(outcome.reply)
+        else:
+            self._feedback.say(outcome.reply)
 
     def _finish(self) -> None:
         self._wake.reset()

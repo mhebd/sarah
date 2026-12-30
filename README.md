@@ -10,7 +10,7 @@ In development. Opening apps from typed text, command parsing, voice training, t
 
 - Learns your voice in a short live training session, with no saved recordings.
 - Wakes on "Hey Sarah" (and "Sarah", if it proves reliable).
-- Opens any app that appears in your app menu.
+- Opens any app that appears in your app menu; since the MVP, also [everyday commands](#everyday-commands).
 - Replies by voice and popup, and starts at login.
 
 It does not type into apps, chat, or search the web.
@@ -27,7 +27,7 @@ It does not type into apps, chat, or search the web.
 
 A workspace beyond the last one means the last one, and GNOME removes workspaces left empty. If GNOME is set to keep workspaces on the primary display only, SARAH says so when asked for a workspace on another display. SARAH does not change your display settings.
 
-This and the next part need SARAH's GNOME extension, checked on GNOME Shell 46. `sarah install-service` switches it on; **log out and in once** afterwards. "Move windows" in SARAH Settings turns the feature off.
+This and the next part need SARAH's GNOME extension, checked on GNOME Shell 46. `sarah install-service` switches it on; **log out and in once** afterwards. "Move and switch windows" in SARAH Settings turns the feature off.
 
 ## Closing, minimizing and maximizing
 
@@ -40,6 +40,30 @@ This and the next part need SARAH's GNOME extension, checked on GNOME Shell 46. 
 | "Hey Sarah, restore Chrome" | brings back a minimized window, or returns a maximized one to its earlier size |
 
 An app with unsaved work can still ask about it; SARAH never forces an app to end. An app that does not ask closes at once. "Close apps" and "Minimize and maximize" in SARAH Settings turn these off.
+
+## Everyday commands
+
+Each starts with "Hey Sarah, ...". "the", "my" and "please" may be added; otherwise say it as written, or nothing happens. Numbers may be said as words, up to a hundred.
+
+| Say | What happens |
+|---|---|
+| "make this window smaller" | a maximized, tiled or full-screen window returns to its earlier size; one wider or taller than 60% of the screen becomes no more than that |
+| "make Chrome full screen" (or "big", "bigger") | maximizes it |
+| "put Chrome on the left" (or "right") | gives it that half of its screen |
+| "switch to Chrome" (or "go to Chrome") | brings it to the front, on whichever workspace; never opens it |
+| "show desktop" (or "minimize all windows") | minimizes every window on this workspace |
+| "go to second workspace", "go to next workspace", "go to previous workspace" | takes you there |
+| "volume up", "volume down", "volume 50", "mute", "unmute" | the default output, in steps of 10 |
+| "play", "pause", "next song", "previous video" | the music or video player |
+| "brightness up", "brightness down", "brightness 70" | where the screen can be dimmed |
+| "dark mode on", "turn off dark mode", "do not disturb on" | GNOME's own switches |
+| "take a screenshot" | the desktop asks your permission and saves it in Pictures |
+| "lock the screen" | locks it |
+| "what time is it", "what's the date", "battery" | tells you |
+| "set a timer for 10 minutes", "how much time is left", "cancel the timer" | a popup, a sound and a reply when it ends |
+| "open Downloads" | your folder; also Documents, Pictures, Music, Videos, Desktop and Home. Say "open Music folder" if an app has the same name |
+
+The window and workspace commands need the extension above; after upgrading, run `sarah install-service` again, then log out and in. "Move and switch windows", "Minimize and maximize", "Volume and media", "Screen and notifications" and "Time, battery and timers" in SARAH Settings turn these off.
 
 ## Tray icon
 
@@ -144,6 +168,7 @@ Only one copy listens at a time. Stop the service before using `sarah run --expl
 | [MVP design](docs/specs/2026-12-27-sarah-mvp-design.md) | the approved design |
 | [MVP build plan](docs/plans/2026-12-27-sarah-mvp-plan.md) | step-by-step tasks |
 | [Workspaces design](docs/specs/2026-12-28-sarah-windows-design.md) | opening and moving windows |
+| [Everyday commands design](docs/specs/2026-12-30-sarah-everyday-commands-design.md) | windows, sound, screen, timers and folders |
 | [Settings design](docs/specs/2026-12-27-sarah-settings-design.md) | the settings window and voices |
 | [Settings build plan](docs/plans/2026-12-27-sarah-settings-plan.md) | its tasks |
 | [Contributing](CONTRIBUTING.md) | how to work on the project |

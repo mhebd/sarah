@@ -2,7 +2,7 @@
 
 ## Automated (`pytest`)
 
-No microphone, no real app launches, no network.
+No microphone, no real app launches, no network, and no change to the desktop: `tests/conftest.py` refuses them.
 
 | Area | Checks |
 |---|---|
@@ -10,7 +10,8 @@ No microphone, no real app launches, no network.
 | App matching | exact, alias, near miss, no match; with a fake app list |
 | Launching | the argument list passed to `gtk-launch` |
 | Wake matching | matching and threshold logic with made-up feature data |
-| Main loop | state changes with fake audio, wake, speech and app parts |
+| Main loop | state changes with fake audio, wake, speech and app parts; every command with fake actions; timers with a made-up clock |
+| Replies | every reply has its Bangla |
 
 Speech recognition itself is checked with computer-generated speech, when the speech model is installed.
 
@@ -74,7 +75,7 @@ After logging out and in, with a second screen plugged in:
 3. "Open Chrome on workspace three, secondary display".
 4. Unplug the screen and ask for the secondary display: SARAH says there is none.
 5. "Move to first workspace": the window in use moves.
-6. Switch off "Move windows" in SARAH Settings: she says it is off.
+6. Switch off "Move and switch windows" in SARAH Settings: she says it is off.
 
 ## Closing, minimizing and maximizing (by hand)
 
@@ -85,3 +86,20 @@ After logging out and in:
 3. With two Terminal windows: "close terminal" closes one, "close all terminal windows" the rest.
 4. Type in Text Editor without saving, then "close text editor": it asks about saving, and SARAH says it is still open.
 5. Switch off "Close apps" in SARAH Settings: "close terminal" is refused, "minimize terminal" works.
+
+## Everyday commands (by hand)
+
+Automated tests use fakes, so none of these has been heard or seen on a real desktop by them. Run `sarah install-service` and log out and in first.
+
+1. Window: "make this window smaller" after maximizing it; "put terminal on the left"; "switch to Files" from another workspace; "show desktop", then "restore it"; "go to second workspace", "go to previous workspace".
+2. Volume: "volume up", "volume 30", "mute", "unmute": the sound and GNOME's slider follow. Muted, only the popup can answer.
+3. Players: with music or a video playing in a player or a browser: "pause", "play", "next song", "previous song". With none open: she says nothing is playing.
+4. Brightness (laptop or a screen GNOME can dim): "brightness down", "brightness 70".
+5. "Dark mode on", then "dark mode off". "Do not disturb on", then send yourself a notification (`notify-send test`): no popup; "do not disturb off". With do not disturb on, see whether SARAH's own popups still show.
+6. "Take a screenshot": the desktop asks once whether SARAH may; allow it and the picture is in Pictures. Refuse it on another account, or clear the permission, to hear the refusal.
+7. "Lock the screen". Then, locked, say "volume up" (it works) and "switch to terminal" (she cannot control windows).
+8. "Set a timer for 1 minute": popup, sound and reply when it ends; with "Speak replies" off, popup and sound.
+9. "Set a timer for 2 minutes", suspend for 3 minutes, wake: it is announced.
+10. "Set a timer for 1 minute", turn SARAH off and on after it has passed: it is announced when she starts.
+11. "Open Downloads", "open Documents folder": the file manager shows them.
+12. "What time is it", "what's the date", "battery", with an English and a Bangla voice.

@@ -184,3 +184,12 @@ def test_setup_leaves_the_wake_support_files_it_already_has(monkeypatch, tmp_pat
     monkeypatch.setattr(cli, "MODELS_DIR", tmp_path / "models")
     monkeypatch.setattr(cli, "download_voices", lambda folder: None)
     assert cli.main(["setup"]) == 0
+
+
+def test_the_real_actions_are_wired_to_their_modules():
+    actions = cli.system_actions()
+    assert (actions.volume, actions.media, actions.brightness) == (cli.sound.change, cli.media.control, cli.desktop.brightness)
+    assert (actions.dark_mode, actions.quiet) == (cli.desktop.dark_mode, cli.desktop.do_not_disturb)
+    assert (actions.screenshot, actions.lock) == (cli.desktop.screenshot, cli.desktop.lock)
+    assert (actions.time, actions.date, actions.battery) == (cli.facts.time_now, cli.facts.date_today, cli.facts.battery)
+    assert (actions.find_folder, actions.open_folder) == (cli.folders.find, cli.folders.open_folder)

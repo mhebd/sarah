@@ -4,9 +4,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from sarah import extension
+from sarah import desktop, extension, facts, folders, media, sound
 from sarah.apps import SETTINGS_APP, launch, list_apps, match_app
-from sarah.assistant import Assistant
+from sarah.assistant import Actions, Assistant
 from sarah.audio import Microphone, MicrophoneError, SpeechDetector
 from sarah.config import (
     FEATURE_MODELS,
@@ -22,6 +22,7 @@ from sarah.listener import Listener
 from sarah.service import LOCK_PATH, install, install_menu_entry, listening_lock, ready_marker
 from sarah.speech import Speaker
 from sarah.stt import HINT, Transcriber
+from sarah.timers import Timers
 from sarah.tray import Tray
 from sarah.voices import VoiceDownloadError, download_voices, get_voice
 from sarah.wake import PHRASES, Embedder, Voiceprint, VoiceprintError, WakeDetector
@@ -106,6 +107,16 @@ def run(explain: bool) -> int:
     return 0
 
 
+def system_actions() -> Actions:
+    """The real ones: they change this computer."""
+    return Actions(
+        volume=sound.change, media=media.control, brightness=desktop.brightness, dark_mode=desktop.dark_mode,
+        quiet=desktop.do_not_disturb, screenshot=desktop.screenshot, lock=desktop.lock, time=facts.time_now,
+        date=facts.date_today, battery=facts.battery, timers=Timers(), find_folder=folders.find,
+        open_folder=folders.open_folder,
+    )
+
+
 def listen(explain: bool) -> int:
     config = load_config(CONFIG_PATH, USER_CONFIG_PATH)
     voiceprint = Voiceprint.load(VOICEPRINT_PATH)
@@ -130,7 +141,7 @@ def listen(explain: bool) -> int:
                  language=get_voice(config.voice_name).language),
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
-        open_settings=lambda: launch(SETTINGS_APP), windows=Placer(),
+        open_settings=lambda: launch(SETTINGS_APP), windows=Placer(), actions=system_actions(),
     )
     listening = f"Listening for: {', '.join(phrases)}. Press Ctrl+C to stop."
     try:

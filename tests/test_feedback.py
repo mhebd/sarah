@@ -91,3 +91,16 @@ def test_the_built_in_voice_is_told_the_language():
     calls, run = recorder()
     Feedback(True, run=run, language="bn").say("Opening Claude")
     assert calls[1] == ["spd-say", "--wait", "--language", "bn", "--", "Claude খুলছি"]
+
+
+def test_chime_plays_a_fixed_sound():
+    calls, run = recorder()
+    Feedback(False, run=run).chime()
+    assert calls == [["canberra-gtk-play", "--id=alarm-clock-elapsed"]]
+
+
+def test_a_missing_sound_player_is_not_fatal():
+    def run(argv, **kwargs):
+        raise FileNotFoundError(argv[0])
+
+    Feedback(True, run=run).chime()

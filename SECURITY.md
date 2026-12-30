@@ -9,8 +9,11 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 | Audio | Held in memory only. Never written to disk, never sent off the PC. |
 | Network | None while running. Speech models and voices are downloaded once, during setup. |
 | Voices | Seven files from a fixed revision of `rhasspy/piper-voices`, each kept only if its checksum matches. |
-| Actions | Only apps in the desktop app list can be launched (SARAH Settings is one of them), and windows can be moved, minimized, maximized and closed. Closing is a request, as clicking X: the app can ask about unsaved work, and is never forced to end. No shell commands, no arguments taken from speech. |
-| Window extension | A GNOME Shell extension of SARAH's offers three session D-Bus methods: list windows (app IDs, positions and states, never titles), move one, and close, minimize, maximize or restore one. Any program in your session can call them. |
+| Actions | Only apps in the desktop app list can be launched (SARAH Settings is one of them). Windows can be moved, resized, switched to, minimized, maximized and closed. Closing is a request, as clicking X: the app can ask about unsaved work, and is never forced to end. SARAH also opens your own folders (Home, Desktop, Documents, Downloads, Music, Pictures, Videos), changes the volume, media players, brightness, dark mode and do not disturb, takes a screenshot, locks the screen, tells the time, date and battery, and runs timers. Nothing shuts down, restarts, deletes or sends. |
+| Programs | No shell, and no command built from speech: each program is run with a fixed list of arguments, into which only a checked number goes (`wpctl` for the volume). |
+| Window extension | A GNOME Shell extension of SARAH's offers five session D-Bus methods: list windows (app IDs, positions, sizes and states, never titles); move one to a workspace or display; close, minimize, maximize, restore, shrink or switch to one; give one a position and size; and change workspace. Any program in your session can call them. |
+| Screenshots | Only when asked for, through the desktop's screenshot portal, which asks your permission itself and saves the picture in Pictures. SARAH never reads it. Her extension cannot take one, so no other program can get one through SARAH. |
+| Timers | End times and lengths, in `$XDG_RUNTIME_DIR/sarah-timers.json`, readable by you only (mode 0600). Gone when you log out. |
 | Voiceprint | Numbers derived from your voice, in `~/.config/sarah/voiceprint.npz`, readable by you only (mode 0600). Delete the file to remove it. |
 | Heard text | Shown in popups. Not written to logs. |
 | Privileges | Runs as your user, as a systemd user service. Never as root. |
@@ -28,12 +31,14 @@ Popups with heard text may stay in the desktop's notification list until you cle
 |---|---|---|
 | TV or conversation wakes SARAH | An unwanted app might open, or a window close | The transcribed words must include "Sarah" and a command; threshold set from your background speech; tested for an hour |
 | Someone imitates your voice, or plays a recording of it | They can open an app, or close a window; an app that does not ask loses unsaved work | Accepted: this is not authentication. "Close apps" can be switched off |
-| Misheard command | Wrong app opens, or wrong window closes | Weak matches launch nothing. Closing takes only an app's name, part of it or its nickname, one window unless "all" is said, and never "all but". A half-heard command word is repaired for maximize, minimize and restore, never for close |
+| Misheard command | Wrong app opens, wrong window closes, or one of the everyday commands runs | Weak matches launch nothing. Closing and switching take only an app's name, part of it or its nickname; closing takes one window unless "all" is said, and never "all but". Every other command has to fit one of its forms exactly. A half-heard command word is repaired for maximize, minimize and restore, never for close |
+| A stranger's voice, a TV or a mishearing runs an everyday command | The sound gets loud (up to 100%) or muted, music stops or skips, the screen dims (never below 5%) or changes colours, notification popups stop showing, windows are minimized or rearranged, a folder opens, the screen locks, a screenshot is saved on this PC (once you have allowed it, without asking again), or every timer is cancelled | All of it can be undone by hand except a cancelled timer; nothing leaves the PC. "Volume and media", "Screen and notifications", "Time, battery and timers", "Move and switch windows" and "Minimize and maximize" can be switched off |
+| Someone speaks to a locked PC | SARAH does not check whether the screen is locked, so she keeps listening. Window commands fail, as GNOME switches her extension off; the others still run: apps and folders open behind the lock screen, sound, players, brightness, dark mode and do not disturb change, timers can be set or cancelled, and the time, date and battery are told. A screenshot asked for then has not been tried | Switch off what you do not want, or turn SARAH off when you leave the PC |
 | You talk to someone called Sarah | "Sarah, close the window" closes the one in use | Accepted: the app can still ask; "Close apps" can be switched off |
 | A malicious desktop entry in your home folder | Launched if you ask for it by name | Same trust as your app menu |
 | Voiceprint file copied | Someone gets voice-derived numbers | User-only permissions; no audio inside |
 
-**Voice matching is not a lock.** Never use it to protect anything, and do not add actions that delete, send or buy without a new review of this document (closing windows was reviewed on 2026-12-29).
+**Voice matching is not a lock.** Never use it to protect anything, and do not add actions that delete, send or buy without a new review of this document (closing windows was reviewed on 2026-12-29, the everyday commands on 2026-12-30).
 
 ## Reporting a problem
 

@@ -17,12 +17,12 @@
 | S2 | opening on and moving to workspaces and displays |
 | S3 | closing, minimizing, maximizing and restoring windows |
 | S4 | replies in Bangla |
+| S5 | everyday commands: window sizes and sides, switching, workspaces, sound, screen, time, timers and folders |
 
 ## Later ideas (unconfirmed)
 
 None of these is agreed. Each needs its own design before work starts.
 
-- Switch to an open app
 - More commands
 - Commands spoken in Bangla (needs a larger speech model; not measured)
 - A local assistant using Ollama

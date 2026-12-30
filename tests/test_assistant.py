@@ -2,13 +2,17 @@ import numpy as np
 import pytest
 
 from sarah.apps import App
-from sarah.assistant import NO_EXTENSION, Assistant
+from sarah.assistant import NO_EXTENSION, Actions, Assistant
 from sarah.audio import FRAME
 from sarah.config import Config
+from sarah.folders import Folder
+from sarah.outcome import Outcome
 from sarah.replies import in_language
+from sarah.timers import Timers
 from sarah.windows import WindowsUnavailable
 
 CLAUDE = App("com.anthropic.Claude.desktop", "Claude")
+APPS = {"claude": CLAUDE}
 QUIET = np.zeros(FRAME, dtype=np.int16)
 TALK = np.full(FRAME, 100, dtype=np.int16)
 WAKE = np.full(FRAME, 7, dtype=np.int16)  # the frame on which the fake detector fires
@@ -19,11 +23,12 @@ def translated(message):
 
 
 class Rig:
-    def __init__(self, transcripts, launches=True, config=Config(), **options):
+    def __init__(self, transcripts, launches=True, config=Config(), apps=APPS, **options):
         self.transcripts = list(transcripts)
         self.heard, self.launched, self.said, self.popups, self.events = [], [], [], [], []
         self.flushes = self.resets = 0
         self.opened = []  # replies that say an app is opening
+        self.chimes = 0
         rig = self
 
         class Wake:
@@ -50,6 +55,10 @@ class Rig:
                 rig.said.append(message)
                 rig.opened.append(message)
 
+            @staticmethod
+            def chime():
+                rig.chimes += 1
+
         def transcribe(audio):
             self.heard.append(audio)
             return self.transcripts.pop(0)
@@ -63,7 +72,7 @@ class Rig:
 
         def find_app(name, exact=False):
             self.exact = exact
-            return CLAUDE if name == "claude" else None
+            return apps.get(name)
 
         self.assistant = Assistant(
             Wake(),
@@ -141,8 +150,8 @@ def test_app_that_will_not_start():
 
 
 def test_shows_what_was_heard_when_it_is_not_a_command():
-    rig = command(["Hey Sarah what time is it"])
-    assert rig.popups == ["Heard: Hey Sarah what time is it"] and rig.said == []
+    rig = command(["Hey Sarah what is the weather"])
+    assert rig.popups == ["Heard: Hey Sarah what is the weather"] and rig.said == []
 
 
 def test_stops_listening_when_speech_never_ends():
@@ -214,6 +223,18 @@ class Windows:
 
     def act(self, *args):
         return self._answer(*args)
+
+    def show_desktop(self):
+        return self._answer("desktop")
+
+    def go_to_workspace(self, number, step=0):
+        return self._answer("workspace", number, step)
+
+    def tile(self, *args):
+        return self._answer("tile", *args)
+
+    def switch(self, *args):
+        return self._answer("switch", *args)
 
 
 def test_opens_on_a_workspace_and_display():
@@ -332,3 +353,316 @@ def test_the_app_means_the_window_in_use():
     windows = Windows()
     command(["Sarah close the app"], windows=windows)
     assert windows.calls == [("close", None, "this window", False)]
+
+
+@pytest.mark.parametrize(
+    "said,call,reply",
+    [
+        ("make Claude small", ("shrink", CLAUDE.id, "Claude", False), "Making Claude small"),
+        ("make this window smaller", ("shrink", None, "this window", False), "Making this window small"),
+        ("make all Claude windows small", ("shrink", CLAUDE.id, "Claude", True), "Making Claude small"),
+        ("make Claude full screen", ("maximize", CLAUDE.id, "Claude", False), "Maximizing Claude"),
+        ("put Claude on the left", ("tile", CLAUDE.id, "Claude", "left"), "Moving Claude"),
+        ("move this window to the right half", ("tile", None, "this window", "right"), "Moving this window"),
+        ("switch to Claude", ("switch", CLAUDE.id, "Claude"), "Switching to Claude"),
+        ("go to Claude", ("switch", CLAUDE.id, "Claude"), "Switching to Claude"),
+        ("switch to Sarah Settings", ("switch", "org.sarah.Settings.desktop", "SARAH Settings"), "Switching to SARAH Settings"),
+        ("go to Sarah Settings", ("switch", "org.sarah.Settings.desktop", "SARAH Settings"), "Switching to SARAH Settings"),
+        ("make Sarah Settings small", ("shrink", "org.sarah.Settings.desktop", "SARAH Settings", False), "Making SARAH Settings small"),
+        ("show the desktop", ("desktop",), "Showing the desktop"),
+        ("go to second workspace", ("workspace", 2, 0), "Going to workspace 2"),
+        ("go to next workspace", ("workspace", None, 1), "Going to the next workspace"),
+        ("switch to the previous workspace", ("workspace", None, -1), "Going to the previous workspace"),
+    ],
+)
+def test_the_new_window_commands(said, call, reply):
+    windows = Windows()
+    rig = command([f"Sarah {said}"], windows=windows)
+    assert windows.calls == [call] and rig.launched == []
+    assert rig.said == rig.opened == [reply] and rig.flushes == 1
+    problem = command([f"Sarah {said}"], windows=Windows("There is no window to move"))
+    assert problem.said == ["There is no window to move"] and problem.opened == []
+    assert command([f"Sarah {said}"], windows=Windows(broken=True)).said == [NO_EXTENSION]
+
+
+@pytest.mark.parametrize(
+    "key,said,reply",
+    [
+        ("window_size", "make Claude small", "Minimizing and maximizing is turned off"),
+        ("window_size", "show desktop", "Minimizing and maximizing is turned off"),
+        ("move_windows", "switch to Claude", "Moving windows is turned off"),
+        ("move_windows", "go to Claude", "Moving windows is turned off"),
+        ("move_windows", "put Claude on the left", "Moving windows is turned off"),
+        ("move_windows", "go to next workspace", "Moving windows is turned off"),
+    ],
+)
+def test_the_new_window_commands_switched_off(key, said, reply):
+    windows = Windows()
+    rig = command([f"Sarah {said}"], windows=windows, config=Config(tasks={key: False}))
+    assert rig.said == [reply] and rig.opened == [] and windows.calls == []
+
+
+@pytest.mark.parametrize("said", ["switch to Claude", "go to Claude"])
+def test_switching_takes_no_near_miss_of_a_name(said):
+    assert command([f"Sarah {said}"], windows=Windows()).exact is True
+
+
+@pytest.mark.parametrize("config", [Config(), Config(tasks={"move_windows": False})])
+def test_go_to_something_that_is_no_app_is_not_a_command(config):
+    windows = Windows()
+    rig = command(["Sarah go to the kitchen"], windows=windows, config=config)
+    assert rig.popups == ["Heard: Sarah go to the kitchen"] and rig.said == [] and windows.calls == []
+
+
+def test_switch_to_something_that_is_no_app_says_so():
+    windows = Windows()
+    assert command(["Sarah switch to photoshop"], windows=windows).said == ["I couldn't find photoshop"]
+    assert windows.calls == []
+
+
+class Fakes:
+    """The system actions and folders: they record what was asked."""
+
+    def __init__(self, ok=True, folders=("downloads", "documents", "music", "home", "desktop"), opens=True, timers=None):
+        self.calls, self.ok, self.folders, self.opens = [], ok, folders, opens
+        self.actions = Actions(
+            volume=lambda option, amount: self._do("Volume 40 percent", "volume", option, amount),
+            media=lambda option: self._do("Paused", "media", option),
+            brightness=lambda option, amount: self._do("Brightness 40 percent", "brightness", option, amount),
+            dark_mode=lambda on: self._do("Dark mode is on", "dark_mode", on),
+            quiet=lambda on: self._do("Do not disturb is on", "quiet", on),
+            screenshot=lambda: self._do("Screenshot saved", "screenshot"),
+            lock=lambda: self._do("Locking the screen", "lock"),
+            time=lambda: self._do("It's 3:45 PM", "time"),
+            date=lambda: self._do("It's Wednesday, 30 December", "date"),
+            battery=lambda: self._do("The battery is at 80 percent", "battery"),
+            timers=timers or self,
+            find_folder=self._find_folder,
+            open_folder=lambda folder: self._do("", "open_folder", folder.name).ok and self.opens,
+        )
+
+    def _do(self, reply, *call):
+        self.calls.append(call)
+        return Outcome(self.ok, reply)
+
+    def _find_folder(self, name):
+        return Folder(name.capitalize(), f"/home/someone/{name}") if name in self.folders else None
+
+    def start(self, seconds):
+        return self._do("Timer set for 10 minutes", "start", seconds)
+
+    def cancel(self):
+        return self._do("The timer is cancelled", "cancel")
+
+    def left(self):
+        return self._do("5 minutes left", "left")
+
+    def due(self):
+        return []
+
+
+# said, the action asked for, and whether the reply is an answer, always shown
+ACTIONS = [
+    ("volume up", ("volume", "up", None), False),
+    ("volume 50", ("volume", "", 50), False),
+    ("mute", ("volume", "mute", None), False),
+    ("next song", ("media", "next"), False),
+    ("turn down the brightness", ("brightness", "down", None), False),
+    ("set the brightness to 30", ("brightness", "", 30), False),
+    ("dark mode on", ("dark_mode", True), False),
+    ("turn off dark mode", ("dark_mode", False), False),
+    ("do not disturb on", ("quiet", True), False),
+    ("do not disturb off", ("quiet", False), False),
+    ("take a screenshot", ("screenshot",), False),
+    ("lock the screen", ("lock",), False),
+    ("what time is it", ("time",), True),
+    ("what's the date", ("date",), True),
+    ("battery", ("battery",), True),
+    ("set a timer for 10 minutes", ("start", 600), False),
+    ("cancel the timer", ("cancel",), False),
+    ("how much time is left", ("left",), True),
+]
+OFF = {
+    "volume": ("sound", "Volume and media is turned off"),
+    "media": ("sound", "Volume and media is turned off"),
+    "brightness": ("desktop", "Screen and notifications is turned off"),
+    "dark_mode": ("desktop", "Screen and notifications is turned off"),
+    "quiet": ("desktop", "Screen and notifications is turned off"),
+    "screenshot": ("desktop", "Screen and notifications is turned off"),
+    "lock": ("desktop", "Screen and notifications is turned off"),
+    "time": ("answers", "Time, battery and timers is turned off"),
+    "date": ("answers", "Time, battery and timers is turned off"),
+    "battery": ("answers", "Time, battery and timers is turned off"),
+    "start": ("answers", "Time, battery and timers is turned off"),
+    "cancel": ("answers", "Time, battery and timers is turned off"),
+    "left": ("answers", "Time, battery and timers is turned off"),
+}
+
+
+@pytest.mark.parametrize("said,call,answer", ACTIONS)
+def test_the_system_commands(said, call, answer):
+    fakes = Fakes()
+    rig = command([f"Sarah {said}"], actions=fakes.actions)
+    assert fakes.calls == [call] and rig.launched == [] and len(rig.said) == 1 and rig.flushes == 1
+    assert rig.opened == ([] if answer else rig.said)  # an answer's popup is always shown
+    failed = command([f"Sarah {said}"], actions=Fakes(ok=False).actions)
+    assert failed.said == rig.said and failed.opened == []
+
+
+@pytest.mark.parametrize("said,call,answer", ACTIONS)
+def test_the_system_commands_switched_off(said, call, answer):
+    key, reply = OFF[call[0]]
+    fakes = Fakes()
+    rig = command([f"Sarah {said}"], actions=fakes.actions, config=Config(tasks={key: False}))
+    assert rig.said == [reply] and rig.opened == [] and fakes.calls == []
+
+
+def test_muting_is_done_before_it_is_announced():
+    order = []
+    fakes = Fakes()
+    fakes.calls = order
+    rig = Rig(["Sarah mute"], actions=fakes.actions)
+    rig.assistant._feedback.opened = lambda message: order.append(("said", message))
+    rig.feed(WAKE, *[TALK] * 5, *[QUIET] * 10)
+    assert order == [("volume", "mute", None), ("said", "Volume 40 percent")]
+
+
+@pytest.mark.parametrize(
+    "said,folder,reply",
+    [
+        ("open Downloads", "Downloads", "Opening Downloads"),
+        ("open the downloads folder", "Downloads", "Opening Downloads"),
+        ("open my Documents", "Documents", "Opening Documents"),
+        ("open Home folder", "Home", "Opening Home"),
+        ("open Music folder please", "Music", "Opening Music"),
+    ],
+)
+def test_opens_a_folder(said, folder, reply):
+    fakes = Fakes()
+    rig = command([f"Sarah {said}"], actions=fakes.actions)
+    assert fakes.calls == [("open_folder", folder)] and rig.said == rig.opened == [reply] and rig.launched == []
+
+
+MUSIC = App("org.gnome.Music.desktop", "Music")
+YOUTUBE = App("youtube.desktop", "YouTube Music")
+
+
+def test_an_app_with_exactly_that_name_wins_over_the_folder():
+    fakes = Fakes()
+    rig = command(["Sarah open music"], actions=fakes.actions, apps={"music": MUSIC})
+    assert rig.launched == [MUSIC] and fakes.calls == []
+    rig = command(["Sarah open music folder"], actions=fakes.actions, apps={"music": MUSIC})
+    assert rig.launched == [] and fakes.calls == [("open_folder", "Music")]
+
+
+def test_so_does_a_nickname():
+    fakes = Fakes()
+    rig = command(
+        ["Sarah open music"], actions=fakes.actions, apps={"music": YOUTUBE},
+        config=Config(aliases={"Music": YOUTUBE.id}),
+    )
+    assert rig.launched == [YOUTUBE] and fakes.calls == []
+
+
+def test_the_folder_wins_over_an_app_with_only_part_of_the_name():
+    fakes = Fakes()
+    rig = command(["Sarah open music"], actions=fakes.actions, apps={"music": YOUTUBE})
+    assert rig.launched == [] and fakes.calls == [("open_folder", "Music")]
+
+
+def test_a_missing_folder():
+    fakes = Fakes(folders=())
+    assert command(["Sarah open Downloads folder"], actions=fakes.actions).said == ["I couldn't find downloads"]
+    assert command(["Sarah open Downloads"], actions=fakes.actions).said == ["I couldn't find downloads"]
+    rig = command(["Sarah open music"], actions=fakes.actions, apps={"music": YOUTUBE})
+    assert rig.launched == [YOUTUBE]  # as before there were folder commands
+    assert fakes.calls == []
+
+
+def test_a_folder_that_will_not_open():
+    rig = command(["Sarah open Downloads"], actions=Fakes(opens=False).actions)
+    assert rig.said == ["I couldn't open Downloads"] and rig.opened == []
+
+
+@pytest.mark.parametrize("said", ["open Downloads on second workspace", "open folder color switcher", "open shared folder"])
+def test_other_things_are_still_opened_as_apps(said):
+    fakes, windows = Fakes(), Windows()
+    rig = command([f"Sarah {said}"], actions=fakes.actions, windows=windows)
+    assert fakes.calls == [] and rig.said[0].startswith("I couldn't find ")
+
+
+def test_folders_need_open_apps_on():
+    fakes = Fakes()
+    rig = command(["Sarah open Downloads"], actions=fakes.actions, config=Config(tasks={"open_apps": False}))
+    assert rig.said == ["Opening apps is turned off"] and fakes.calls == []
+
+
+SECOND = 13  # frames: just over a second of audio
+
+
+def test_an_ended_timer_is_said_with_a_sound(tmp_path):
+    now = [1000.0]
+    timers = Timers(tmp_path / "timers.json", lambda: now[0])
+    rig = command(["Sarah set a timer for 10 minutes"], actions=Fakes(timers=timers).actions)
+    assert rig.said == ["Timer set for 10 minutes"]
+    rig.feed(*[QUIET] * SECOND * 3)
+    assert rig.chimes == 0 and len(rig.said) == 1
+    now[0] += 600
+    order = []
+    rig.assistant._feedback.say = lambda message: order.append(message)
+    rig.assistant._feedback.chime = lambda: order.append("chime")
+    rig.assistant._flush = lambda: order.append("flush")
+    rig.feed(*[QUIET] * SECOND)
+    assert order == ["chime", "Your 10 minute timer is done", "flush"]
+    rig.feed(*[QUIET] * SECOND * 3)
+    assert len(order) == 3 and rig.assistant.state == "idle"
+
+
+def test_timers_are_looked_at_about_once_a_second(tmp_path):
+    looked = []
+
+    class Counting(Timers):
+        def due(self):
+            looked.append(1)
+            return []
+
+    Rig([], actions=Fakes(timers=Counting(tmp_path / "timers.json")).actions).feed(*[QUIET] * SECOND * 10)
+    assert 9 <= len(looked) <= 11
+
+
+def test_an_ended_timer_waits_while_a_command_is_being_taken(tmp_path):
+    now = [1000.0]
+    timers = Timers(tmp_path / "timers.json", lambda: now[0])
+    timers.start(5)
+    rig = Rig(["Sarah open Claude"], actions=Fakes(timers=timers).actions).feed(WAKE)
+    now[0] += 10
+    rig.feed(*[TALK] * SECOND * 2)
+    assert rig.chimes == 0 and rig.said == []
+    rig.feed(*[QUIET] * 10)
+    assert rig.said == ["Opening Claude"]
+    rig.feed(*[QUIET] * SECOND)
+    assert rig.chimes == 1 and rig.said == ["Opening Claude", "Your 5 second timer is done"]
+
+
+def test_a_timer_that_ended_while_sarah_was_off_is_announced_when_she_starts(tmp_path):
+    now = [1000.0]
+    Timers(tmp_path / "timers.json", lambda: now[0]).start(60)
+    now[0] += 5000
+    timers = Timers(tmp_path / "timers.json", lambda: now[0])
+    rig = Rig([], actions=Fakes(timers=timers).actions).feed(*[QUIET] * SECOND)
+    assert rig.chimes == 1 and rig.said == ["Your 1 minute timer is done"] and rig.flushes == 1
+    assert rig.resets == 1  # nothing SARAH said is left to wake her
+
+
+def test_a_timer_is_announced_even_with_the_switch_off(tmp_path):
+    now = [1000.0]
+    timers = Timers(tmp_path / "timers.json", lambda: now[0])
+    timers.start(1)
+    now[0] += 2
+    rig = Rig([], config=Config(tasks={"answers": False}), actions=Fakes(timers=timers).actions)
+    assert rig.feed(*[QUIET] * SECOND).said == ["Your 1 second timer is done"]
+
+
+def test_reports_nothing_that_was_heard_in_the_new_commands():
+    rig = command(["Sarah go to the secretplace"], windows=Windows())
+    assert "secretplace" not in " ".join(rig.events)
