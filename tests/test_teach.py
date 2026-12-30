@@ -17,10 +17,13 @@ POPUP = ["notify-send", "--app-name=SARAH", "--action=teach=Teach", "--", "SARAH
 
 
 class Process:
-    """A waiting `notify-send`: it ends when the test says, or when it is killed."""
+    """A waiting `notify-send`: it ends when the test says, or when it is asked to or killed."""
+
+    stubborn = False  # takes no notice of being asked
 
     def __init__(self, argv, options):
         self.argv, self.options, self.returncode = argv, options, None
+        self.asked = []
         self.killed = self.reaped = False
         self.limit = None
         self._ended, self._output = threading.Event(), ""
@@ -37,8 +40,15 @@ class Process:
         return self._output, None
 
     def wait(self, timeout=None):
+        if "settings" not in self.argv and not self._ended.wait(0.05):
+            raise subprocess.TimeoutExpired(self.argv, timeout)
         self.reaped = True
         return 0
+
+    def send_signal(self, number):
+        self.asked.append(number)
+        if not self.stubborn and self.returncode is None:
+            self.end()
 
     def kill(self):
         self.killed = True
@@ -73,12 +83,22 @@ class Rig:
 def test_the_popup_is_waited_for_beside_the_listening():
     rig = Rig()
     popup = rig.show()  # returns at once, though nothing has ended it
-    assert popup.argv == ["setpriv", "--pdeathsig=TERM", "--", *POPUP]
+    assert popup.argv == ["setpriv", "--pdeathsig=INT", "--", *POPUP]
     assert popup.options["stdout"] == subprocess.PIPE and popup.options["stderr"] == subprocess.DEVNULL
     assert not popup.options.get("shell") and popup.returncode is None and rig.plain == []
     rig.button.close()
     rig.finish()
-    assert popup.killed and popup.reaped
+    # asked as Ctrl+C asks, on which notify-send takes its popup away: no dead button stays
+    assert popup.asked == [signal.SIGINT] and not popup.killed and popup.reaped
+
+
+def test_one_that_will_not_end_is_killed():
+    rig = Rig()
+    popup = rig.show()
+    popup.stubborn = True
+    rig.button.close()
+    rig.finish()
+    assert popup.asked == [signal.SIGINT] and popup.killed and popup.reaped
 
 
 def test_pressing_the_button_opens_settings_with_what_was_heard():
@@ -150,7 +170,7 @@ def test_only_the_newest_popup_has_a_live_button():
     rig = Rig()
     first = rig.show("one")
     second = rig.show("two")
-    assert first.killed and not second.killed and second.returncode is None
+    assert first.asked and not second.asked and second.returncode is None
     second.end("teach\n")
     rig.finish()
     assert [process.argv[-1] for process in rig.started[2:]] == ["--teach=two"]
@@ -162,7 +182,7 @@ def test_a_popup_never_waits_longer_than_ten_minutes():
     rig = Rig(limit_s=0.05)
     popup = rig.show()
     rig.finish()
-    assert popup.limit == 0.05 and popup.killed and popup.reaped and rig.plain == []
+    assert popup.limit == 0.05 and popup.asked == [signal.SIGINT] and popup.reaped and rig.plain == []
 
 
 @pytest.mark.parametrize("ending", [signal.SIGTERM, signal.SIGKILL])
@@ -172,7 +192,7 @@ def test_the_popup_ends_when_sarah_does_however_she_ends(ending):
         "import time\n"
         "from sarah.teach import TeachButton\n"
         "button = TeachButton()\n"
-        "button.show(['sh', '-c', 'echo $$ >&2; exec sleep 30'], 'x', lambda: None)\n"
+        "button.show(['env', '--default-signal=INT', 'sleep', '30'], 'x', lambda: None)\n"
         "print(button._waiting.pid, flush=True)\n"
         "time.sleep(30)\n"
     )
@@ -181,7 +201,7 @@ def test_the_popup_ends_when_sarah_does_however_she_ends(ending):
         popup = int(sarah.stdout.readline())
         status = Path(f"/proc/{popup}/cmdline")
         until = time.monotonic() + 5
-        while b"sleep" not in status.read_bytes().split(b"\0")[0] and time.monotonic() < until:
+        while not status.read_bytes().startswith(b"sleep\0") and time.monotonic() < until:
             time.sleep(0.01)
         sarah.send_signal(ending)
         sarah.wait(5)

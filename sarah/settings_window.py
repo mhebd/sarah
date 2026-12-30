@@ -10,6 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from sarah import service as sarah_service
+from sarah.apps import SETTINGS_APP
 from sarah.config import ConfigError
 from sarah.examples import GROUPS
 from sarah.intent import MAX_TEACH, Refused, phrase
@@ -19,6 +20,7 @@ from sarah.speech import Speaker
 from sarah.tasks import TASKS
 from sarah.trainer import Retraining
 from sarah.voices import VOICES, get_voice
+from sarah.windows import Placer
 
 RESTART_DELAY_MS = 1000
 APPLICATION_ID = "org.sarah.Settings"
@@ -454,6 +456,11 @@ class SettingsWindow(Adw.ApplicationWindow):
             dialog.present(self)
         return dialog
 
+    def come_forward(self) -> None:
+        """Raise the window. GNOME lets no program raise its own from the background; SARAH's
+        extension can, and without it the desktop says that the window is ready."""
+        self._background(lambda: Placer().switch(SETTINGS_APP.id, SETTINGS_APP.name), lambda value, error: None)
+
     def teach(self, heard: str) -> None:
         """From a popup's button: the add dialog with what was heard, unless that would disturb."""
         if self._training or self.get_visible_dialog() is not None or self._model.config() is None:
@@ -620,6 +627,7 @@ def run_window(defaults_path: Path, user_path: Path, voiceprint_path: Path, teac
     def command_line(app, line) -> int:
         """Every launch ends up here, in the first one's process."""
         window = app.get_active_window()
+        already_open = window is not None
         if window is None:
             window = build_window(
                 app, SettingsModel(defaults_path, user_path, voiceprint_path), sarah_service,
@@ -629,6 +637,8 @@ def run_window(defaults_path: Path, user_path: Path, voiceprint_path: Path, teac
         window.present()
         heard = line.get_options_dict().lookup_value("teach", GLib.VariantType("s"))
         if heard is not None:
+            if already_open:  # a new window gets the focus by itself
+                window.come_forward()
             window.teach(heard.get_string())
         return 0
 

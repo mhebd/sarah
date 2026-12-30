@@ -5,6 +5,7 @@ the listening, never in it. What was heard is in the arguments of the programs s
 nowhere else: nothing is written or logged.
 """
 
+import signal
 import subprocess
 import sys
 import threading
@@ -16,13 +17,22 @@ from sarah.intent import MAX_TEACH
 PROJECT = Path(__file__).resolve().parent.parent
 LIMIT_S = 600
 # systemd stops only SARAH's main process: the kernel ends the waiting popup with her
-WITH_SARAH = ["setpriv", "--pdeathsig=TERM", "--"]
+WITH_SARAH = ["setpriv", "--pdeathsig=INT", "--"]
 QUIET = {"stdin": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
 
 
 def settings_argv(heard: str) -> list[str]:
     """SARAH Settings, by the same Python and from the same folder as SARAH herself."""
     return [sys.executable, "-m", "sarah", "settings", f"--teach={heard[:MAX_TEACH]}"]
+
+
+def _end(process) -> None:
+    """End a waiting `notify-send`. Interrupted, it takes its popup away, so no dead button stays."""
+    process.send_signal(signal.SIGINT)  # nothing happens if it has ended
+    try:
+        process.wait(timeout=1)
+    except subprocess.TimeoutExpired:
+        process.kill()
 
 
 class TeachButton:
@@ -49,13 +59,13 @@ class TeachButton:
         """End the waiting popup, if there is one."""
         process, self._waiting = self._waiting, None
         if process is not None:
-            process.kill()  # nothing happens if it has ended
+            _end(process)
 
     def _wait(self, process, heard: str, without: Callable[[], None]) -> None:
         try:
             answer, _ = process.communicate(timeout=self._limit)
         except subprocess.TimeoutExpired:
-            process.kill()
+            _end(process)
             process.communicate()
             return
         except (OSError, ValueError):  # a reply that cannot be read must not stop SARAH

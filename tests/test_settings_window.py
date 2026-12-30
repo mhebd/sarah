@@ -19,6 +19,7 @@ from sarah.settings_model import SettingsModel
 from sarah.settings_window import build_window
 from sarah.voices import VOICES
 from sarah.wake import Voiceprint
+from sarah.windows import WindowsUnavailable
 
 if not Gtk.init_check():
     pytest.skip("no display", allow_module_level=True)
@@ -484,6 +485,9 @@ def test_a_first_and_a_second_start_reach_one_window(monkeypatch, tmp_path):
         def teach(self, heard):
             seen.append(("teach", heard))
 
+        def come_forward(self):
+            seen.append("forward")
+
         def poll(self):
             return False
 
@@ -520,8 +524,27 @@ def test_a_first_and_a_second_start_reach_one_window(monkeypatch, tmp_path):
     assert sw.run_window(tmp_path / "d", tmp_path / "u", tmp_path / "v", "mix song") == 0
     assert seen == [
         ("flags", Gio.ApplicationFlags.HANDLES_COMMAND_LINE), ("option", "teach"), ("argv", ["--teach=mix song"]),
-        "built", "present", ("teach", "mix song"), "present", "present", ("teach", "--a <b>"),
+        "built", "present", ("teach", "mix song"),  # a new window gets the focus by itself
+        "present", "present", "forward", ("teach", "--a <b>"),
     ]
     seen.clear()
     assert sw.run_window(tmp_path / "d", tmp_path / "u", tmp_path / "v") == 0
     assert ("argv", []) in seen
+
+
+@pytest.mark.parametrize("extension", [True, False])
+def test_an_open_window_is_brought_forward_by_sarahs_extension(tmp_path, monkeypatch, extension):
+    """GNOME only says "is ready" when a window asks for the focus from the background."""
+    calls = []
+
+    class Placer:
+        def switch(self, app_id, name):
+            calls.append((app_id, name))
+            if not extension:
+                raise WindowsUnavailable("no extension")
+
+    monkeypatch.setattr(sw, "Placer", Placer)
+    window = Rig(tmp_path).window
+    said = window.last_message
+    window.come_forward()
+    assert calls == [("org.sarah.Settings.desktop", "SARAH Settings")] and window.last_message == said

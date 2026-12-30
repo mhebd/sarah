@@ -114,7 +114,7 @@ Automated tests use fakes, so none of these has been heard or seen on a real des
 
 ## Corrections (by hand)
 
-1. Say something that is no command, such as "Sarah, mix song". On the "Heard: ..." popup (open the notification list if it has gone) press **Teach**: SARAH Settings opens with "mix song" filled in. Type "next song", press Add, and say it again with music playing: the next song starts. Press Teach on a later popup with the window still open: the dialog opens in it.
+1. Say something that is no command, such as "Sarah, mix song". On the "Heard: ..." popup (point at the popup to see its button; open the notification list if it has gone) press **Teach**: SARAH Settings opens with "mix song" filled in. Type "next song", press Add, and say it again with music playing: the next song starts. Put another window in front of SARAH Settings and press Teach on a later popup: Settings comes forward with the dialog.
 2. Remove that correction. Under Corrections, press Add: hears "mix song", understand "next song". With music playing, say "Sarah, mix song": the next song starts.
 3. Try "close terminal" as the command to understand: Add stays greyed out, and says why.
 4. Remove it, and say it again: a popup says what was heard.
