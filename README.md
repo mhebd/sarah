@@ -64,7 +64,7 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "set a timer for 10 minutes", "how much time is left", "cancel the timer" | a popup, a sound and a reply when it ends |
 | "what is 15 percent of 2400", "12 times 8", "square root of 144" | the answer; also plus, minus, divided by and "5 squared" |
 | "take a note buy milk and eggs" | adds a line with the date and time to `SARAH notes.md` in your Documents folder; also "make a note", "note down", "write down" |
-| "take a note", then what you want noted | she says "Go ahead" and takes down what you say next, without her name, until 2 seconds of quiet or a minute; say "never mind" to drop it |
+| "take a note", then what you want noted | she says "Go ahead" and takes down what you say next, without her name, until 2 seconds of quiet or a minute; say "never mind" to drop it. A note or reminder said in one go may run up to a minute too |
 | "open my notes" | opens that file |
 | "remind me at 5 PM to call Rahim", "remind me in 20 minutes to stretch" | a sound, a reply and a popup that stays until you close it; also "tomorrow at 9" and days of the week |
 | "what are my reminders", "cancel the last reminder", "cancel my reminders" | the next three; the one added last; all |

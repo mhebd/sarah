@@ -606,3 +606,73 @@ def test_open_google_still_opens_google_chrome_with_the_websites_sarah_starts_wi
     rig, fakes = run("open Google", apps={"google": chrome}, config=config)  # the app matches loosely
 
     assert rig.launched == [chrome] and fakes.calls == []
+
+
+def long_command(noting, *readings, note_readings=(), frames=None, config=Config(), **options):
+    """The wake, then `frames`: by default 12 seconds of speech and then quiet."""
+    heard = {"note": []}
+    notes = list(note_readings)
+
+    def transcribe_note(audio):
+        heard["note"].append(len(audio) // FRAME)
+        return notes.pop(0)
+
+    rig = Rig(list(readings), actions=noting.actions, config=config, transcribe_note=transcribe_note, **options)
+    rig.feed(WAKE, *([*[TALK] * 150, *[QUIET] * 30] if frames is None else frames))
+    return rig, heard["note"]
+
+
+def test_a_note_longer_than_a_command_is_taken_whole(noting):
+    rig, unhinted = long_command(
+        noting, "Sarah, take a note call the plumber", note_readings=["Sarah, take a note call the plumber on Friday."])
+
+    assert rig.said == ["Noted: call the plumber on Friday"] and rig.assistant.state == "idle"
+    assert written(noting).endswith(": call the plumber on Friday\n")
+    # read once more, without the hint, from the start to 2 seconds after the last word
+    assert len(rig.heard) == 1 and unhinted == [1 + 150 + 25]
+
+
+def test_a_reminder_longer_than_a_command_is_taken_whole(noting, tmp_path, clock):
+    noting.actions = replace(noting.actions, reminders=Reminders(tmp_path / "reminders.json", lambda: clock[0]))
+
+    rig, unhinted = long_command(noting, "Sarah, remind me to call", "Sarah, remind me to call Rahim at 5 PM")
+
+    assert rig.said == ["I'll remind you today at 5:00 PM: call Rahim"] and unhinted == []
+    assert [len(audio) // FRAME for audio in rig.heard] == [101, 176]
+
+
+def test_a_long_note_goes_on_over_pauses_shorter_than_two_seconds(noting):
+    frames = [*[TALK] * 110, *[QUIET] * 20, *[TALK] * 40, *[QUIET] * 24]
+    rig, unhinted = long_command(noting, "Sarah, take a note a", note_readings=["Sarah, take a note a b"], frames=frames)
+    assert rig.said == [] and unhinted == []
+    rig.feed(QUIET)
+    assert rig.said == ["Noted: a b"] and unhinted == [1 + len(frames) + 1]
+
+
+def test_a_long_note_ends_after_a_minute(noting):
+    rig, unhinted = long_command(noting, "Sarah, take a note a", note_readings=["Sarah, take a note a b"],
+                                 frames=[TALK] * 749)
+    assert unhinted == []
+    rig.feed(TALK)
+    assert rig.said == ["Noted: a b"] and unhinted == [1 + 750]
+
+
+def test_the_hint_is_used_where_the_words_without_it_are_no_note(noting):
+    rig, unhinted = long_command(noting, "Sarah, take a note a", "Sarah, take a note a b",
+                                 note_readings=["Zara takes note a b"])
+    assert rig.said == ["Noted: a b"] and len(rig.heard) == 2 and len(unhinted) == 1
+
+
+@pytest.mark.parametrize("said, config", [
+    ("Sarah, open Claude", Config()),
+    ("please take a note", Config()),  # no name
+    ("Sarah, take a note a", Config(tasks={"notes": False})),
+])
+def test_anything_else_that_is_too_long_is_acted_on_at_once(noting, said, config):
+    rig, unhinted = long_command(noting, said, frames=[TALK] * 100, config=config)
+    assert rig.assistant.state == "idle" and len(rig.heard) == 1 and unhinted == []
+
+
+def test_a_note_that_ends_before_the_limit_is_read_once(noting):
+    rig, unhinted = long_command(noting, "Sarah, take a note a", frames=[*[TALK] * 80, *[QUIET] * 30])
+    assert rig.said == ["Noted: a"] and len(rig.heard) == 1 and unhinted == []

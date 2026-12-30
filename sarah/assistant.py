@@ -122,6 +122,7 @@ class Assistant:
         self._transcribe = transcribe
         self._transcribe_note = transcribe_note or transcribe
         self._note_next = False  # "Go ahead" has been said
+        self._long: str | None = None  # a note or reminder still being said past the longest command
         self._find_app = find_app
         self._launch = launch
         self._feedback = feedback
@@ -162,6 +163,10 @@ class Assistant:
             self._quiet, self._fresh = 0, True
         else:
             self._quiet += 1
+        if self._long:
+            if self._quiet >= _frames(NOTE_SILENCE_S) or self._elapsed >= _frames(NOTE_LONGEST_S):
+                self._read_whole()
+            return
         too_long = self._elapsed >= self._longest
         if self._fresh and (self._quiet >= self._silence or too_long):
             self._act()
@@ -193,7 +198,36 @@ class Assistant:
         return True
 
     def _act(self) -> None:
+        """Read what has been said, and carry it out unless it is still being said."""
         text = self._transcribe(np.concatenate(self._audio))
+        # cut off by the longest length, not by a pause
+        if self._quiet < self._silence and (kind := self._open_ended(text)):
+            self._long = kind
+            self._report("a long command: listening on")
+            return
+        self._take_command(text)
+
+    def _open_ended(self, text: str) -> str | None:
+        """"note" or "reminder" if `text` begins one, whose words may go on for long."""
+        if not (self._actions and is_on(self._config, NOTES) and has_wake_name(text)):
+            return None
+        kind = parse(text).kind
+        wanted = {"note": self._actions.notes, "reminder": self._actions.reminders}
+        return kind if wanted.get(kind) else None
+
+    def _read_whole(self) -> None:
+        """A long note or reminder has ended: read all of it, once, and carry it out."""
+        kind, self._long = self._long, None
+        audio = np.concatenate(self._audio)
+        if kind == "note":
+            text = self._transcribe_note(audio)  # without the command hint, as a dictated note
+            if not (has_wake_name(text) and parse(text).kind == "note"):
+                text = self._transcribe(audio)  # her name or the request was lost without it
+        else:
+            text = self._transcribe(audio)
+        self._take_command(text)
+
+    def _take_command(self, text: str) -> None:
         if not has_wake_name(text):
             self._report("ignored: the words did not include 'Sarah'")
             if self._explain:

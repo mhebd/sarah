@@ -19,7 +19,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | State | Does | Leaves when |
 |---|---|---|
 | idle | compares incoming audio with the voiceprint; once a second announces ended timers and due reminders | a wake phrase matches |
-| capturing | records the command, including audio already buffered | silence, a time limit, or about 5 s with no command |
+| capturing | records the command, including audio already buffered. A note or reminder still being said at the time limit is recorded on, then read again whole | silence, a time limit, or about 5 s with no command; a long note or reminder, 2 s of quiet or 60 s |
 | acting | transcribes, parses, launches, replies | the reply ends; audio heard meanwhile is discarded |
 | dictating | after "take a note" alone: records the note, without her name, then transcribes it without the hint | 2 s of quiet, 60 s, or nothing said within 8 s |
 
