@@ -16,6 +16,7 @@ from sarah.intent import (
     WAKE_NAMES,
     Parsed,
     Refused,
+    check_harmless,
     has_wake_name,
     is_command,
     is_settings_request,
@@ -56,8 +57,8 @@ class Routine:
     skipped: tuple[tuple[str, str], ...] = ()  # (the command, why it cannot be used), for the rest
 
     @property
-    def closes(self) -> bool:
-        return any(step.command.kind == "close" for step in self.steps)
+    def kinds(self) -> set[str]:
+        return {step.command.kind for step in self.steps}
 
 
 def _as_heard(typed: str) -> str:
@@ -226,6 +227,5 @@ def correction_to_routine(
         _as_heard(said), routines, find_app, websites
     ):
         raise Refused("SARAH already understands that.")
-    if routine.closes:
-        raise Refused("A correction can never close an app, as a misheard close can lose work.")
+    check_harmless(routine.kinds)
     return said, routine

@@ -483,6 +483,19 @@ def test_a_correction_never_leads_to_a_routine_that_closes():
     assert rig.popups == ["Heard: Sarah mix night"] and windows.calls == []
 
 
+def test_a_correction_written_by_hand_never_cancels_reminders(daily):
+    reminders = daily.actions.reminders
+    reminders.add(reminders.read("remind me at 5 to eat"))
+    routines = {"fresh start": ["cancel my reminders"]}
+    for understand in ("cancel my reminders", "fresh start"):
+        config = Config(routines=routines, corrections={"mix song": understand})
+
+        d, _ = run("mix song", config=config, fakes=daily)
+
+        assert d.said == [] and d.popups[0].startswith("Heard:")
+        assert reminders.upcoming().reply.startswith("Your reminders: ")
+
+
 def test_a_routine_written_by_the_user_may_close_apps():
     windows = Windows()
     rig, _ = routine(["close claude"], windows=windows)

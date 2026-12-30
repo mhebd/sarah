@@ -21,7 +21,7 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 | Reminder popups | The words of a reminder stay on the screen and in the notification list until you close them. Whether they show on a locked screen is your GNOME notification setting. |
 | Routines | A routine is the commands you wrote, run when you say its phrase. Unlike a correction it may close apps or lock the screen, because you wrote that down. Each command obeys its own switch and is checked again when run, as the file can be edited by hand. |
 | Teach button | What was heard is an argument of the waiting `notify-send` (at most 10 minutes) and, if you press Teach, of the settings window while it is open. Programs on this PC can read the arguments of running programs. Nothing is saved unless you press Add. |
-| Corrections | Used only when what was heard is no command, so one never changes a command that works. One can never close or quit anything; this is checked when saved and again when used, as the file can be edited by hand. |
+| Corrections | Used only when what was heard is no command, so one never changes a command that works. One can never close or quit anything, or cancel reminders, directly or through a routine; this is checked when saved and again when used, as the file can be edited by hand. |
 | Privileges | Runs as your user, as a systemd user service. Never as root. |
 | Dependencies | Versions pinned in the requirements file. |
 | Listening sign | SARAH's tray icon shows while she listens. The desktop's microphone icon shows too, unless you switch on "Hide the microphone icon". |

@@ -616,6 +616,9 @@ def test_what_may_be_taught(heard, understand, kept):
         ("mix song", "quit chrome", "never close"),
         ("mix song", "close all chrome windows", "never close"),
         ("mix song", "Sarah close this window", "never close"),
+        ("mix song", "cancel my reminders", "never cancel reminders"),
+        ("mix song", "cancel the last reminder", "never cancel reminders"),
+        ("mix song", "Sarah delete all reminders", "never cancel reminders"),
     ],
 )
 def test_what_may_not_be_taught(heard, understand, reason):

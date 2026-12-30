@@ -435,6 +435,14 @@ def is_command(command: Parsed, is_app: Callable[[str], bool]) -> bool:
     return command.kind not in ("other", "only_wake")
 
 
+def check_harmless(kinds: set[str]) -> None:
+    """`Refused` if commands of these kinds would lose something when a phrase is misheard."""
+    if "close" in kinds:
+        raise Refused("A correction can never close an app, as a misheard close can lose work.")
+    if "cancel_reminders" in kinds:
+        raise Refused("A correction can never cancel reminders, as a misheard one would lose them.")
+
+
 def correction(heard: str, understand: str, is_app: Callable[[str], bool]) -> tuple[str, str, Parsed]:
     """The rule for what may be taught, checked when saving and again when used.
 
@@ -457,6 +465,5 @@ def correction(heard: str, understand: str, is_app: Callable[[str], bool]) -> tu
         meant = " ".join(written.split())  # its capitals, decimal points and signs are part of it
     if not is_command(command, is_app):
         raise Refused(f"“{meant}” is not a command. Type one as you would say it, such as “next song”.")
-    if command.kind == "close":
-        raise Refused("A correction can never close an app, as a misheard close can lose work.")
+    check_harmless({command.kind})
     return said, meant, command

@@ -16,7 +16,7 @@ SARAH herself still makes no network call and runs no shell. Commands are spoken
 - Runs when the whole phrase after "Sarah" matches exactly (as corrections compare phrases). The user's own phrase comes before everything else SARAH knows, but one that already does something (an app is really called that, "mute", "lock the screen") is refused when saved. One saved earlier keeps working if an app of that name is installed later; a fixed command such as "mute", written by hand as a phrase, stays the command.
 - Any command is allowed as a step, also closing an app, since the user wrote it down; not another routine, not SARAH Settings, not a note without its text. Steps that are no command are refused when saved, naming the step; found later (edited by hand, an app removed) they are skipped and reported.
 - Says "Starting {phrase}" once ("{phrase} শুরু করছি"), then does the steps in order without a reply for each; at the end only the problems are said, each once. Every step obeys its own switch.
-- A correction may lead to a routine, but not to one that closes something.
+- A correction may lead to a routine, but not to one that closes something or cancels reminders.
 
 ## Reminders
 - "remind me at 5 to call Rahim", "at 5:30 PM", "tomorrow at 9", "tomorrow at 9 AM", "in 20 minutes", "in an hour"; the time may come last: "remind me to call Rahim at 5".

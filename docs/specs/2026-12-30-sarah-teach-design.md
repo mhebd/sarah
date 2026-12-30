@@ -10,7 +10,7 @@ A list in SARAH Settings: "when SARAH hears *mix song*, understand *next song*".
 
 - Kept in the user's `config.toml` as a `[corrections]` table, as nicknames are in `[aliases]`.
 - Used only when what was heard is not a command by itself. The whole phrase after "Sarah" must match, whatever its capitals and punctuation, and "please" and the like are ignored as elsewhere. Applied once: what it leads to is not looked up again. So a correction can never change a command that already works.
-- "Understand" must be a command, typed without "Hey Sarah" (with it is accepted and the name dropped). It is never a close or quit: a misheard close can lose work. This is checked when saving, and again when used, as the file can be edited by hand; an entry that does not pass is ignored, and does not stop SARAH.
+- "Understand" must be a command, typed without "Hey Sarah" (with it is accepted and the name dropped). It is never a close or quit, nor cancelling reminders: a misheard one can lose something. This is checked when saving, and again when used, as the file can be edited by hand; an entry that does not pass is ignored, and does not stop SARAH.
 - What was heard is refused if it is empty, is a command already ("SARAH already understands that"), or was taught before with another meaning (saving replaces it, as nicknames do).
 - App names that are misheard are nicknames already: "couldn't find *for fox*" is put right by the nickname "for fox". The Settings text says so.
 

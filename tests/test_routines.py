@@ -151,7 +151,7 @@ def test_a_heard_phrase_gives_the_routine_and_its_commands():
         Parsed("open", "chrome", workspace=1), Parsed("open", "terminal", workspace=2),
         Parsed("volume", amount=30),
     ]
-    assert routine.skipped == () and not routine.closes
+    assert routine.skipped == () and "close" not in routine.kinds
 
 
 def test_steps_that_cannot_be_used_now_are_left_out_and_reported():
@@ -167,9 +167,9 @@ def test_steps_that_cannot_be_used_now_are_left_out_and_reported():
     assert "another routine" in reasons[2]
 
 
-def test_a_routine_that_closes_something_says_so():
+def test_a_routine_says_what_kinds_of_command_it_has():
     routine = find_routine("Sarah good night", {"good night": ["pause", "close chrome"]}, find_app, SITES)
-    assert routine.closes
+    assert "close" in routine.kinds
 
 
 @pytest.mark.parametrize(
@@ -221,10 +221,15 @@ def test_a_correction_may_lead_to_a_routine():
         ("mute", "start work", "already understands"),
         ("good night", "start work", "already understands"),  # a routine of its own
         ("mix work", "good night", "never close"),
+        ("mix work", "fresh start", "never cancel reminders"),
+        ("mix work", "tidy up", "never cancel reminders"),
     ],
 )
 def test_what_a_correction_may_not_do_with_a_routine(heard, understand, reason):
-    saved = {"start work": WORK, "good night": ["close chrome"]}
+    saved = {
+        "start work": WORK, "good night": ["close chrome"],
+        "fresh start": ["mute", "cancel my reminders"], "tidy up": ["cancel the last reminder"],
+    }
     with pytest.raises(Refused, match=reason):
         correction_to_routine(heard, understand, saved, find_app, SITES)
 

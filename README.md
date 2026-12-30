@@ -103,7 +103,7 @@ Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or 
 
 ## When she mishears
 
-If SARAH keeps hearing one phrase wrongly, add it under **Corrections** in SARAH Settings: "when SARAH hears *mix song*, understand *next song*". The popup that shows what she heard has a **Teach** button (point at the popup to see it), which opens this with the phrase filled in (the text of a popup cannot be copied). The whole phrase after "Sarah" has to match; capitals, punctuation and "please" do not matter. A correction is used only when what she heard is not a command, so it never changes one that works, and it can never close or quit anything. If it is an app's name that she mishears ("couldn't find for fox"), give the app the nickname "for fox" instead.
+If SARAH keeps hearing one phrase wrongly, add it under **Corrections** in SARAH Settings: "when SARAH hears *mix song*, understand *next song*". The popup that shows what she heard has a **Teach** button (point at the popup to see it), which opens this with the phrase filled in (the text of a popup cannot be copied). The whole phrase after "Sarah" has to match; capitals, punctuation and "please" do not matter. A correction is used only when what she heard is not a command, so it never changes one that works, and it can never close or quit anything or cancel reminders. If it is an app's name that she mishears ("couldn't find for fox"), give the app the nickname "for fox" instead.
 
 ## Voices
 
