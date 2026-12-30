@@ -149,6 +149,13 @@ def test_every_volume_and_player_reply_is_translated():
     for option in media.ACTIONS:
         replies.append(media.control(option, players("Playing")).reply)
     replies.append(media.control("play", players("Stopped")).reply)
+
+    def stuck_on_one_track(name, path, interface, method, *args, **options):
+        if method == "Get":
+            return (False if args[1][1].startswith("CanGo") else "Playing",)
+        return (["org.mpris.MediaPlayer2.one"],)
+
+    replies.append(media.control("next", stuck_on_one_track).reply)
     replies.append(media.control("pause", players("Playing", fails=("Pause",))).reply)
     for reply in replies:
         bangla_only(reply)

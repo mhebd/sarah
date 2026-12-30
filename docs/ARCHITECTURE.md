@@ -40,7 +40,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/windows.py` | what to ask of the window extension | `gi` (Gio) |
 | `sarah/outcome.py` | what an everyday action reports back, and their D-Bus call | `gi` (Gio) |
 | `sarah/sound.py` | volume and mute | `wpctl` |
-| `sarah/media.py` | players, over MPRIS; only whether each is playing is read | `gi` (Gio) |
+| `sarah/media.py` | players, over MPRIS; reads only whether each is playing and can skip, and remembers which it paused | `gi` (Gio) |
 | `sarah/desktop.py` | brightness, dark mode, do not disturb, screenshot, lock | `gi` (Gio), the desktop portal |
 | `sarah/timers.py` | timers, kept as end times in a file | standard library |
 | `sarah/facts.py` | time, date, battery | `gi` (Gio), UPower |

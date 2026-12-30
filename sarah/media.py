@@ -1,6 +1,6 @@
 """Play, pause and skip in the music and video players, over MPRIS.
 
-Only the playback status is read, never what is playing.
+Only whether a player is playing and whether it can skip are read, never what is playing.
 """
 
 from sarah.outcome import Outcome, dbus_call
@@ -18,6 +18,13 @@ ACTIONS = {
 }
 FAILED = Outcome(False, "I couldn't control the player")
 NOTHING = Outcome(False, "Nothing is playing")
+NO_SKIP = Outcome(False, "This player can't skip")
+CAN = {"next": "CanGoNext", "previous": "CanGoPrevious"}
+PAUSED: list[str] = []  # the players SARAH paused last, so that "resume" starts those
+
+
+def _property(call, name: str, prop: str):
+    return call(name, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (PLAYER, prop), timeout_ms=TIMEOUT_MS)[0]
 
 
 def _players(call) -> list[tuple[str, str]]:
@@ -26,14 +33,18 @@ def _players(call) -> list[tuple[str, str]]:
     players = []
     for name in sorted(n for n in names if n.startswith(PREFIX)):
         try:
-            status = call(
-                name, PATH, "org.freedesktop.DBus.Properties", "Get", "(ss)", (PLAYER, "PlaybackStatus"),
-                timeout_ms=TIMEOUT_MS,
-            )[0]
+            status = _property(call, name, "PlaybackStatus")
         except Exception:
             continue
         players.append((name, status))
     return players
+
+
+def _can_skip(call, name: str, option: str) -> bool:
+    try:
+        return _property(call, name, CAN[option]) is not False
+    except Exception:  # a player that does not say is taken to be able to
+        return True
 
 
 def control(option: str, call=dbus_call) -> Outcome:
@@ -42,19 +53,29 @@ def control(option: str, call=dbus_call) -> Outcome:
         method, reply = ACTIONS[option]
         players = _players(call)
         playing = [name for name, status in players if status == "Playing"]
+        paused = [name for name, status in players if status == "Paused"]
+        ours = [name for name in paused if name in PAUSED]
         if option == "pause":
             chosen = playing
+        elif playing:
+            chosen = playing[:1]
+        elif option == "play" and ours:
+            chosen = ours
         else:
-            chosen = (playing or [name for name, status in players if status == "Paused"])[:1]
+            chosen = (ours or paused)[:1]
         if not chosen:
             return NOTHING
-        done = 0
+        if option in CAN and not _can_skip(call, chosen[0], option):
+            return NO_SKIP
+        done = []
         for name in chosen:
             try:
                 call(name, PATH, PLAYER, method, timeout_ms=TIMEOUT_MS)
-                done += 1
+                done.append(name)
             except Exception:
                 pass
+        if option == "pause" and done:
+            PAUSED[:] = done
         return Outcome(True, reply) if done else FAILED
     except Exception:  # an unknown option, or no session bus
         return FAILED

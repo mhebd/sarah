@@ -122,6 +122,7 @@ _FIXED = {  # these look like one of the above with a name
     "Next track": "পরেরটা চালাচ্ছি",
     "Previous track": "আগেরটা চালাচ্ছি",
     "Nothing is playing": "এখন কিছু চলছে না",
+    "This player can't skip": "এই প্লেয়ারে পরেরটা বা আগেরটায় যাওয়া যাচ্ছে না",
     "I couldn't control the player": "প্লেয়ার নিয়ন্ত্রণ করতে পারিনি",
     "I can't change the brightness of this screen": "এই স্ক্রিনের ব্রাইটনেস বদলাতে পারি না",
     "I couldn't change the brightness": "ব্রাইটনেস বদলাতে পারিনি",

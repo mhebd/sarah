@@ -54,7 +54,7 @@ The **Commands** button in SARAH Settings lists all commands, old and new. Each 
 | "show desktop" (or "minimize all windows") | minimizes every window on this workspace |
 | "go to second workspace", "go to next workspace", "go to previous workspace" | takes you there |
 | "volume up", "volume down", "volume 50", "mute", "unmute" | the default output, in steps of 10 |
-| "play", "pause", "next song", "previous video" | the music or video player |
+| "play", "pause", "next song", "previous video" | the music or video player; "resume" starts what she paused |
 | "brightness up", "brightness down", "brightness 70" | where the screen can be dimmed |
 | "dark mode on", "turn off dark mode", "do not disturb on" | GNOME's own switches |
 | "take a screenshot" | the desktop asks your permission and saves it in Pictures |
