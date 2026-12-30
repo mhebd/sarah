@@ -70,6 +70,11 @@ def _when(said: str, of: bool = False) -> str:
     return f"{day} {at}{'র' if of else 'য়'}"
 
 
+def _with(said: str, after_digit: str, after_word: str) -> str:
+    """With a case ending: "৫-এর" after a number, "বর্গের" after a word."""
+    return said + (f"-{after_digit}" if said[-1].isdigit() else after_word)
+
+
 def _listed(body: str) -> str:
     """The reminders of "Your reminders: ...": their own words may hold "; " and ": "."""
     more = re.fullmatch(r"(.*); and (\d+) more", body, re.DOTALL)
@@ -81,7 +86,7 @@ def _listed(body: str) -> str:
         entries.append(f"{_when(when)}: {text}")
     if more:
         entries.append(f"আরও {_digits(more[2])}টি আছে")
-    return "আপনার রিমাইন্ডার: " + "; ".join(entries)
+    return "আপনার রিমাইন্ডারগুলো: " + "; ".join(entries)
 
 
 def _sum(message: str) -> str | None:
@@ -96,24 +101,30 @@ def _sum(message: str) -> str | None:
         word = words[i]
         if word in ("minus", "square root of"):
             said, i = factor(i + 1)
-            return (f"মাইনাস {said}" if word == "minus" else f"{said}-এর বর্গমূল"), i
+            return (f"মাইনাস {said}" if word == "minus" else f"{_with(said, 'এর', 'ের')} বর্গমূল"), i
         said, i = _digits(word), i + 1
         if words[i : i + 1] == ["percent of"]:  # it takes in what follows it
             of, i = factor(i + 1)
-            return f"{of}-এর {said} শতাংশ", i
+            return f"{_with(of, 'এর', 'ের')} {said} শতাংশ", i
         while i < len(words) and words[i] in _POWERS:
-            said, i = f"{said}-এর {_POWERS[words[i]]}", i + 1
+            said, i = f"{_with(said, 'এর', 'ের')} {_POWERS[words[i]]}", i + 1
         return said, i
 
+    result = f"{'মাইনাস ' if match[2] else ''}{_digits(match[3])}"
     try:
         said, i = factor(0)
+        # one division by itself has a sentence of its own
+        if words[i : i + 1] == ["divided by"]:
+            by, end = factor(i + 1)
+            if end == len(words):
+                return f"{_with(said, 'কে', 'কে')} {by} দিয়ে ভাগ করলে হয় {result}"
         while i < len(words):
             sign = _SIGNS[words[i]]
             following, i = factor(i + 1)
             said = f"{said} {sign} {following}"
     except (IndexError, KeyError):
         return None
-    return f"{said} হলো {'মাইনাস ' if match[2] else ''}{_digits(match[3])}"
+    return f"{said} হলো {result}"
 
 
 def _date(match: re.Match) -> str:
@@ -238,7 +249,7 @@ _FIXED = {  # these look like one of the above with a name
     "I didn't hear a note": "কোনো নোট শুনতে পাইনি",
     "I couldn't save the note": "নোট সেভ করতে পারিনি",
     "Your notes file leads out of your home folder, so I left it alone":
-        "আপনার নোটের ফাইলটি হোম ফোল্ডারের বাইরে নিয়ে যায়, তাই সেটিতে হাত দিইনি",
+        "আপনার নোটের ফাইলটি হোম ফোল্ডারের বাইরের একটি লিংক, তাই সেটিতে হাত দিইনি",
     "There are no notes yet": "এখনো কোনো নোট নেই",
     "Opening your notes": "আপনার নোট খুলছি",
     "I couldn't open your notes": "আপনার নোট খুলতে পারিনি",
@@ -248,14 +259,14 @@ _FIXED = {  # these look like one of the above with a name
     "What should I remind you about?": "কী মনে করিয়ে দেব?",
     "What should I remind you about, and when?": "কী মনে করিয়ে দেব, আর কখন?",
     "That time has already passed": "সেই সময়টা পার হয়ে গেছে",
-    "A reminder can be at most a year ahead": "রিমাইন্ডার সবচেয়ে বেশি এক বছর পরের হতে পারে",
-    "A reminder can be at most 200 characters": "রিমাইন্ডার সবচেয়ে বেশি ২০০ অক্ষরের হতে পারে",
+    "A reminder can be at most a year ahead": "সর্বোচ্চ এক বছর পরের রিমাইন্ডার রাখা যায়",
+    "A reminder can be at most 200 characters": "রিমাইন্ডারে সর্বোচ্চ ২০০ অক্ষর রাখা যায়",
     "There are already 100 reminders": "এর মধ্যেই ১০০টি রিমাইন্ডার আছে",
     "There are no reminders": "কোনো রিমাইন্ডার নেই",
     "I couldn't save the reminder": "রিমাইন্ডার সেভ করতে পারিনি",
     "I couldn't cancel the reminder": "রিমাইন্ডার বাতিল করতে পারিনি",
     "I couldn't read your reminders": "আপনার রিমাইন্ডারগুলো পড়তে পারিনি",
-    "I can't repeat a reminder yet": "বারবার মনে করিয়ে দিতে এখনো পারি না",
+    "I can't repeat a reminder yet": "এখনো বারবার মনে করিয়ে দিতে পারি না",
     "Your reminders file was damaged, so I set it aside":
         "আপনার রিমাইন্ডারের ফাইলটি নষ্ট হয়ে গিয়েছিল, তাই সরিয়ে রেখেছি",
     "The reminder is cancelled": "রিমাইন্ডার বাতিল করেছি",
