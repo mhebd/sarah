@@ -17,3 +17,16 @@ match_cutoff = 0.75          # how close a spoken app name must be
 [corrections]
 # what SARAH hears = what to understand, for example:
 # "mix song" = "next song"
+
+[websites]
+# what you say = address, opened with "open ..."
+"YouTube" = "https://www.youtube.com"
+"Google" = "https://www.google.com"
+"Gmail" = "https://mail.google.com"
+"Facebook" = "https://www.facebook.com"
+"GitHub" = "https://github.com"
+"WhatsApp" = "https://web.whatsapp.com"
+
+[routines]
+# a phrase of your own = the commands it stands for, for example:
+# "start work" = ["open Chrome on first workspace", "open Terminal on second workspace", "volume 30"]
