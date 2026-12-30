@@ -300,12 +300,17 @@ class Assistant:
             self._carry_out(command.kind, reply, do)
 
     def _go(self, command) -> None:
+        if not self._allowed(MOVE_WINDOWS):
+            return
         step = {"next": 1, "previous": -1}.get(command.option, 0)
-        where = f"the {command.option} workspace" if step else f"workspace {command.workspace}"
-        self._on_desk(
-            command, MOVE_WINDOWS, f"Going to {where}",
-            lambda: self._windows.go_to_workspace(command.workspace, step),
-        )
+        number = command.workspace
+        if number and self._windows:
+            try:
+                number = self._windows.workspace_there(number)  # so that the reply names it
+            except WindowsUnavailable:
+                pass  # said when going fails
+        where = f"the {command.option} workspace" if step else f"workspace {number}"
+        self._carry_out(command.kind, f"Going to {where}", lambda: self._windows.go_to_workspace(number, step))
 
     def _carry_out(self, kind: str, reply: str, do) -> None:
         """`do` asks the window extension, and returns any problem."""

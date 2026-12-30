@@ -683,3 +683,10 @@ def test_the_old_commands_still_work_with_the_older_extension(action):
     p = Placer(Shell(call), sleep=lambda s: None)
     assert p.act(action, "a.desktop", "A", False) is None and "Act" in calls
     assert p.move("a.desktop", "A", 2, None) is None or action == "close"
+
+
+@pytest.mark.parametrize("asked,there", [(1, 1), (3, 3), (4, 4), (9, 4), (0, 1)])
+def test_the_workspace_a_number_means(asked, there):
+    shell = FakeShell(win(1), workspaces=4)
+    assert placer(shell).workspace_there(asked) == there
+    assert shell.goes == []

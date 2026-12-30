@@ -224,6 +224,11 @@ class Windows:
     def act(self, *args):
         return self._answer(*args)
 
+    def workspace_there(self, number):
+        if self.broken:
+            raise WindowsUnavailable("no extension")
+        return min(number, 3)  # there are three
+
     def show_desktop(self):
         return self._answer("desktop")
 
@@ -400,6 +405,12 @@ def test_the_new_window_commands_switched_off(key, said, reply):
     windows = Windows()
     rig = command([f"Sarah {said}"], windows=windows, config=Config(tasks={key: False}))
     assert rig.said == [reply] and rig.opened == [] and windows.calls == []
+
+
+def test_past_the_last_workspace_the_reply_names_the_one_gone_to():
+    windows = Windows()
+    rig = command(["Sarah go to workspace 9"], windows=windows)
+    assert rig.said == ["Going to workspace 3"] and windows.calls == [("workspace", 3, 0)]
 
 
 @pytest.mark.parametrize("said", ["switch to Claude", "go to Claude"])

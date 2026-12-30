@@ -372,15 +372,19 @@ class Placer:
         self._put_away = done, self._clock()  # so that "restore it" brings one back
         return None if done else "There is no window to minimize"
 
+    def workspace_there(self, number: int) -> int:
+        """The workspace, from 1, that `number` means: past the last means the last, as when moving."""
+        return max(min(number, self._shell.desk()[2]), 1)
+
     def go_to_workspace(self, number: int | None, step: int = 0) -> str | None:
         """Look at workspace `number` (from 1), or with no number the one `step` (1 or -1) along."""
-        _, active, count = self._shell.desk()
-        if number is None:
+        if number is not None:
+            index = self.workspace_there(number) - 1
+        else:
+            _, active, count = self._shell.desk()
             index = active + step
             if not 0 <= index < count:
                 return "There is no other workspace there"
-        else:
-            index = max(min(number, count), 1) - 1  # past the last means the last, as when moving
         self._forget_minimized()
         return None if self._shell.go(index) else "I couldn't switch workspaces"
 
