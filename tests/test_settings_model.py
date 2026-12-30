@@ -183,3 +183,122 @@ def test_corrections_and_a_damaged_file(tmp_path):
     with pytest.raises(ConfigError):
         model.add_correction("mix song", "next song")
     assert model.user_path.read_text() == "voice = = 1\n"
+
+
+SITE = '[websites]\n"YouTube" = "https://www.youtube.com"\n'
+
+
+def with_defaults(tmp_path, user=None):
+    model = make(tmp_path, user)
+    model.defaults_path.write_text(model.defaults_path.read_text() + SITE)
+    return model
+
+
+def test_adding_and_removing_websites_keeps_those_from_the_start(tmp_path):
+    model = with_defaults(tmp_path)
+    model.add_website("  My   Blog ", "blog.example/a?b=1")
+    assert saved(model).websites == {"YouTube": "https://www.youtube.com", "My Blog": "https://blog.example/a?b=1"}
+    model.add_website("you tube", "youtube.com")  # said alike: replaced
+    assert saved(model).websites == {"My Blog": "https://blog.example/a?b=1", "you tube": "https://youtube.com"}
+    model.remove_website("you tube")
+    model.remove_website("My Blog")
+    model.remove_website("gone already")
+    assert saved(model).websites == {}  # and those from the start stay removed
+
+
+@pytest.mark.parametrize(
+    "name, address, reason",
+    [("", "a.example", "Type what you say"), ("Blog", "ftp://a.example", "http"), ("Blog", "", "Type the address")],
+)
+def test_a_refused_website_is_not_saved(tmp_path, name, address, reason):
+    model = make(tmp_path)
+    assert reason in model.check_website(name, address)
+    with pytest.raises(Refused, match=reason):
+        model.add_website(name, address)
+    assert not model.user_path.exists()
+
+
+def test_websites_are_listed_with_why_one_is_not_used(tmp_path):
+    model = make(tmp_path, '[websites]\nzeta = "z.example"\n"Alpha" = "file:///etc"\n')
+    assert model.check_website("Blog", "blog.example") is None
+    listed = model.websites()
+    assert [(name, address) for name, address, _ in listed] == [("Alpha", "file:///etc"), ("zeta", "z.example")]
+    assert "http" in listed[0][2] and listed[1][2] is None
+
+
+def test_adding_editing_and_removing_routines(tmp_path):
+    model = make(tmp_path)
+    model.save_routine("Hey Sarah, Start Work.", ["volume 30", "", " open code "])
+    model.save_routine("good night", ["pause"])
+    assert saved(model).routines == {"start work": ["volume 30", "open code"], "good night": ["pause"]}
+    model.save_routine("start work", ["mute"], replaces="start work")
+    assert saved(model).routines == {"good night": ["pause"], "start work": ["mute"]}
+    model.save_routine("bed time", ["pause"], replaces="good night")  # renamed
+    assert saved(model).routines == {"start work": ["mute"], "bed time": ["pause"]}
+    assert [name for name, *_ in model.routines()] == ["bed time", "start work"]
+    model.remove_routine("start work")
+    model.remove_routine("bed time")
+    assert saved(model).routines == {}
+
+
+@pytest.mark.parametrize(
+    "said, steps, reason",
+    [("mute", ["pause"], "already does something"), ("go", ["sing"], "Line 1"), ("go", [], "at least one"),
+     ("start work", ["pause"], "already a routine")],
+)
+def test_a_refused_routine_is_not_saved(tmp_path, said, steps, reason):
+    model = make(tmp_path, '[routines]\n"start work" = ["mute"]\n')
+    assert reason in str(model.check_routine(said, steps))
+    with pytest.raises(Refused, match=reason):
+        model.save_routine(said, steps)
+    assert saved(model).routines == {"start work": ["mute"]}
+
+
+def test_a_routine_that_may_be_saved_has_nothing_against_it(tmp_path):
+    model = make(tmp_path, '[routines]\n"start work" = ["mute"]\n')
+    assert model.check_routine("good night", ["pause"]) is None
+    assert model.check_routine("start work", ["pause"], replaces="start work") is None
+    assert model.check_routine("go", ["pause", "sing"]).line == 2
+
+
+def test_routines_are_listed_with_what_is_wrong_with_them(tmp_path):
+    model = make(tmp_path, '[routines]\n"mute" = ["pause"]\n"b work" = ["open code", "open gone"]\n"c" = ["mute"]\n')
+    listed = model.routines()
+    assert [(name, steps) for name, steps, _, _ in listed] == [
+        ("b work", ["open code", "open gone"]), ("c", ["mute"]), ("mute", ["pause"]),
+    ]
+    assert listed[0][2] is None and listed[0][3] == ["Line 2, “open gone”: nothing is called “gone”."]
+    assert listed[1][2:] == (None, [])
+    assert "already does something" in listed[2][2] and listed[2][3] == []
+
+
+def test_the_apps_are_listed_once_to_check_a_routine(tmp_path):
+    model = make(tmp_path)
+    calls = []
+    model._apps = lambda: calls.append(1) or APPS
+    assert model.check_routine("start work", ["open code", "close claude", "open claude"]) is None
+    assert len(calls) == 1
+
+
+def test_a_correction_may_lead_to_a_routine_but_not_one_that_closes(tmp_path):
+    model = make(tmp_path, '[routines]\n"good night" = ["pause"]\n"tidy up" = ["close claude"]\n')
+    assert model.check_correction("good knight", "good night") is None
+    model.add_correction("Good knight.", "Sarah, good night")
+    assert saved(model).corrections == {"good knight": "good night"}
+    assert model.corrections() == [("good knight", "good night", None)]
+    assert "never close" in model.check_correction("tidy cup", "tidy up")
+    assert "already understands" in model.check_correction("good night", "next song")
+    assert "already understands" in model.check_correction("tidy up", "good night")
+
+
+@pytest.mark.parametrize("edit", [
+    lambda model: model.add_website("a", "a.example"),
+    lambda model: model.remove_website("a"),
+    lambda model: model.save_routine("go", ["mute"]),
+    lambda model: model.remove_routine("go"),
+])
+def test_websites_and_routines_leave_a_damaged_file_alone(tmp_path, edit):
+    model = make(tmp_path, "voice = = 1\n")
+    with pytest.raises(ConfigError):
+        edit(model)
+    assert model.user_path.read_text() == "voice = = 1\n"
