@@ -323,6 +323,28 @@ def test_nothing_said_within_eight_seconds(noting, sounds):
     assert written(noting) == "" and d.clips == []
 
 
+@pytest.mark.parametrize("gap", [2, 12])
+def test_noises_apart_from_each_other_are_no_start_of_a_note(noting, gap):
+    """Three knocks: the user, starting at six seconds, must still be heard to the end."""
+    knocks = [*[QUIET] * 8, TALK, *[QUIET] * gap, TALK, *[QUIET] * gap, TALK]
+    d = Dictation(noting).hear(*knocks, *[QUIET] * (75 - len(knocks)), *[TALK] * 20, *[QUIET] * 24)
+
+    assert d.rig.assistant.state == "dictating" and d.clips == []
+    d.hear(QUIET)
+    assert d.rig.said[-1] == "Noted: Buy milk and eggs" and d.clips == [12 + 20 + 25]
+
+
+@pytest.mark.parametrize("sounds", [[TALK] * 3, [TALK, TALK, QUIET, TALK], [TALK, QUIET, TALK, QUIET, TALK]])
+def test_a_short_word_starts_a_note(noting, sounds):
+    d = Dictation(noting, "Eggs.").hear(*[QUIET] * 10, *sounds, *[QUIET] * 25)
+    assert d.rig.said[-1] == "Noted: Eggs"
+
+
+def test_a_word_begun_just_as_the_wait_ends_is_not_cut_off(noting):
+    d = Dictation(noting).hear(*[QUIET] * 98, TALK, QUIET, *[TALK] * 10, *[QUIET] * 25)
+    assert d.rig.said[-1] == "Noted: Buy milk and eggs"
+
+
 def test_a_note_started_late_is_still_taken(noting):
     d = Dictation(noting).hear(*[QUIET] * 95, *[TALK] * 20, *[QUIET] * 25)
     assert d.rig.said[-1] == "Noted: Buy milk and eggs"

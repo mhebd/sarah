@@ -41,7 +41,7 @@ NOTE_SILENCE_S = 2.0  # quiet that ends it
 NOTE_LONGEST_S = 60.0
 NOTE_DEAF_S = 0.3  # the end of SARAH's own "Go ahead" may still be coming in
 NOTE_LEAD_S = 1.0  # quiet kept before the first words
-NOTE_SPEECH = 3  # frames of speech before a note counts as begun: a knock is not one
+NOTE_SPEECH = 3  # frames of speech, gaps of one aside, before a note counts as begun: a knock is not one
 ROUTINE_WAIT_S = 30.0  # in all, for the windows of the apps a routine opens: she is deaf meanwhile
 STOPPED_WAITING = "I stopped waiting for windows, so some were not moved"
 # also what happens on the lock screen, where GNOME switches extensions off
@@ -243,10 +243,12 @@ class Assistant:
         self._audio.append(frame)
         self._quiet = 0 if speaking else self._quiet + 1
         self._spoken += speaking
+        if self._quiet > 1 and self._spoken < NOTE_SPEECH:
+            self._spoken = 0  # knocks apart from each other do not add up
         if self._spoken >= NOTE_SPEECH:
             if self._quiet >= _frames(NOTE_SILENCE_S) or self._elapsed >= _frames(NOTE_LONGEST_S):
                 self._save_note(self._transcribe_note(np.concatenate(self._audio)))
-        elif self._elapsed >= _frames(NOTE_START_S) and not speaking:
+        elif self._elapsed >= _frames(NOTE_START_S) and self._quiet > 1:
             self._save_note("")
         elif not self._spoken:
             del self._audio[: -_frames(NOTE_LEAD_S)]
