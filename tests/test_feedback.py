@@ -21,6 +21,12 @@ def test_say_shows_and_speaks():
     assert calls[0][0] == "notify-send"
 
 
+def test_a_popup_may_hold_more_than_is_said():
+    calls, run = recorder()
+    Feedback(True, run=run).say("I couldn't save the note", popup="I couldn't save the note: buy milk")
+    assert [argv[-1] for argv in calls] == ["I couldn't save the note: buy milk", "I couldn't save the note"]
+
+
 def test_say_is_silent_when_voice_is_off():
     calls, run = recorder()
     Feedback(False, run=run).say("Opening Claude")

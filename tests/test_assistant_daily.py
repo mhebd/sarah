@@ -294,6 +294,18 @@ def test_asking_for_a_note_of_this_waits_for_the_words(noting, said):
     assert rig.said == ["Go ahead"] and rig.assistant.state == "dictating" and written(noting) == ""
 
 
+def test_a_note_that_cannot_be_saved_is_kept_in_the_popup(noting):
+    noting.actions.notes.path.mkdir()  # no file can be added to
+
+    d = Dictation(noting, "Call the plumber about the tap.").hear(*[TALK] * 10, *[QUIET] * 25)
+    one_go, _ = run("take a note buy milk", fakes=noting)
+
+    assert d.rig.said == ["Go ahead", "I couldn't save the note"]  # the words are not read out
+    assert d.rig.popups == ["I couldn't save the note: Call the plumber about the tap"]
+    assert one_go.said == ["I couldn't save the note"]
+    assert one_go.popups == ["I couldn't save the note: buy milk"]
+
+
 def test_a_note_in_two_steps(noting):
     d = Dictation(noting)
     assert d.rig.said == ["Go ahead"] and d.rig.assistant.state == "dictating" and d.rig.flushes == 1

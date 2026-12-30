@@ -7,7 +7,7 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 | Area | Rule |
 |---|---|
 | Audio | Held in memory only. Never written to disk, never sent off the PC. |
-| Notes | After "take a note" alone, the next thing said is taken down without her name, for at most a minute. The file is only added to, never rewritten, and is left alone if it is a link out of your home folder. |
+| Notes | After "take a note" alone, the next thing said is taken down without her name, for at most a minute. The file is only added to, never rewritten, and is left alone if it is a link out of your home folder. If a note cannot be saved, its words stay in a popup, so they are not lost. |
 | Network | None while running. Speech models and voices are downloaded once, during setup. |
 | Voices | Seven files from a fixed revision of `rhasspy/piper-voices`, each kept only if its checksum matches. |
 | Actions | Only apps in the desktop app list can be launched (SARAH Settings is one of them). Windows can be moved, resized, switched to, minimized, maximized and closed. Closing is a request, as clicking X: the app can ask about unsaved work, and is never forced to end. SARAH also opens your own folders (Home, Desktop, Documents, Downloads, Music, Pictures, Videos), changes the volume, media players, brightness, dark mode and do not disturb, takes a screenshot, locks the screen, tells the time, date and battery, runs timers, works out sums, keeps reminders, and adds lines to one notes file in your Documents folder. Websites are opened only from your own list; nothing heard is put into an address. Nothing shuts down, restarts, deletes files or sends. |

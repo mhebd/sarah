@@ -18,10 +18,10 @@ class Gathered:
     """
 
     def __init__(self):
-        self.said: dict[str, None] = {}
+        self.said: dict[str, str | None] = {}  # each message, and its popup where that differs
 
-    def say(self, message: str) -> None:
-        self.said[message] = None
+    def say(self, message: str, popup: str | None = None) -> None:
+        self.said.setdefault(message, popup)
 
     def opened(self, message: str) -> None:
         pass
@@ -53,8 +53,9 @@ class Feedback:
         if self._teach_button is not None:
             self._teach_button.close()
 
-    def say(self, message: str) -> None:
-        self.notify(message)
+    def say(self, message: str, popup: str | None = None) -> None:
+        """Say `message` and show it, or show `popup` where there is more to keep than to say."""
+        self.notify(popup or message)
         self._voiced(message)
 
     def opened(self, message: str) -> None:

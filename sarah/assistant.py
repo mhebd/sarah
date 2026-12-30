@@ -24,6 +24,7 @@ from sarah.intent import (
     phrase,
 )
 from sarah.notes import NOT_HEARD, Notes
+from sarah.notes import NOT_SAVED as NOTE_NOT_SAVED
 from sarah.outcome import Outcome
 from sarah.reminders import Reminder, Reminders
 from sarah.routines import Routine, correction_to_routine, find_routine
@@ -262,7 +263,7 @@ class Assistant:
             self._report("no note was heard")
             self._feedback.say(NOT_HEARD.reply)
         else:
-            self._tell("note", self._actions.notes.add(text))
+            self._add_note(text)
         self._flush()
         self._finish()
 
@@ -308,8 +309,8 @@ class Assistant:
                 gathered.say(f"I skipped “{said}”")
         finally:
             self._feedback, self._wait_left = feedback, None
-        for message in gathered.said:
-            feedback.say(message)
+        for message, popup in gathered.said.items():
+            feedback.say(message, **({"popup": popup} if popup else {}))
 
     def _is_app(self, name: str) -> bool:
         """Whether this is an app's name or part of it, as "go to" needs."""
@@ -550,6 +551,9 @@ class Assistant:
             self._feedback.say("Go ahead")
             self._note_next = True
             return
+        if command.kind == "note":
+            self._add_note(command.name)
+            return
         actions = self._actions
         outcome = {
             "volume": lambda: actions.volume(command.option, command.amount),
@@ -571,10 +575,18 @@ class Assistant:
             "cancel_reminders": lambda: (
                 actions.reminders.cancel_all() if command.option == "all" else actions.reminders.cancel_last()
             ),
-            "note": lambda: actions.notes.add(command.name),
             "open_notes": lambda: actions.notes.open(),
         }[command.kind]()
         self._tell(command.kind, outcome)
+
+    def _add_note(self, text: str) -> None:
+        outcome = self._actions.notes.add(text)
+        if outcome.ok:
+            self._tell("note", outcome)
+            return
+        self._report("note: not done")
+        # the words would be lost with the reply: the popup keeps them
+        self._feedback.say(outcome.reply, popup=f"{NOTE_NOT_SAVED.reply}: {text}")
 
     def _tell(self, kind: str, outcome: Outcome) -> None:
         self._report(f"{kind}: {'done' if outcome.ok else 'not done'}")

@@ -42,9 +42,12 @@ class Rig:
 
         class Feedback:
             @staticmethod
-            def say(message):
+            def say(message, popup=None):
                 translated(message)
                 rig.said.append(message)
+                if popup is not None:  # a popup that holds more than is said
+                    translated(popup)
+                    rig.popups.append(popup)
 
             @staticmethod
             def notify(message, teach=None):

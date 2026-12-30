@@ -139,6 +139,7 @@ _WORKED_OUT = [
 _REPEATED = [
     (r"Noted: (.*)", lambda m: f"লিখে রাখলাম: {m[1]}"),
     (rf"I'll remind you ({_WHEN}): (.*)", lambda m: f"{_when(m[1])} মনে করিয়ে দেব: {m[2]}"),
+    (r"I couldn't save the note: (.*)", lambda m: f"নোট সেভ করতে পারিনি: {m[1]}"),
     (r"Reminder: (.*)", lambda m: f"রিমাইন্ডার: {m[1]}"),
     (rf"Reminder for ({_WHEN}): (.*)", lambda m: f"{_when(m[1], of=True)} রিমাইন্ডার: {m[2]}"),
     (rf"Your reminders: ({_WHEN}: .*)", lambda m: _listed(m[1])),
