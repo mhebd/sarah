@@ -548,3 +548,154 @@ def test_an_open_window_is_brought_forward_by_sarahs_extension(tmp_path, monkeyp
     said = window.last_message
     window.come_forward()
     assert calls == [("org.sarah.Settings.desktop", "SARAH Settings")] and window.last_message == said
+
+
+LISTS = (
+    '[websites]\n"Zed & <Co>" = "https://example.com/?a=1&b=<2>"\n"Bad" = "file:///etc"\n'
+    '[routines]\n"start <work> & play" = ["volume 30", "open code"]\n"good night" = ["pause", "sing <b>"]\n'
+    '"mute" = ["pause"]\n'
+)
+
+
+def button(widget, label):
+    return next(w for w in descendants(widget) if isinstance(w, Gtk.Button) and w.get_label() == label)
+
+
+def steps_of(window):
+    buffer = window.routine_fields[1].get_buffer()
+    return buffer, buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+
+
+def marked_lines(window):
+    buffer, _ = steps_of(window)
+    tag = buffer.get_tag_table().lookup("wrong")
+    return [n + 1 for n in range(buffer.get_line_count()) if buffer.get_iter_at_line(n)[1].has_tag(tag)]
+
+
+def test_websites_are_listed_added_and_removed(tmp_path):
+    rig = Rig(tmp_path, LISTS)
+    window = rig.window
+    rows = window.website_rows
+    assert [row.get_title() for row in rows] == ["Bad", "Zed & <Co>"]
+    assert rows[0].get_subtitle().startswith("Not used: Only addresses")
+    assert rows[1].get_subtitle() == "https://example.com/?a=1&b=<2>"
+    assert not any(row.get_use_markup() for row in rows) and rows[1].get_subtitle_lines() == 2
+    window.add_website("My blog", "blog.example")
+    assert [row.get_title() for row in window.website_rows] == ["Bad", "My blog", "Zed & <Co>"]
+    button(window.website_rows[0], "Remove").emit("clicked")
+    assert rig.saved().websites == {"Zed & <Co>": "https://example.com/?a=1&b=<2>", "My blog": "https://blog.example"}
+    rig.wait()
+    assert rig.service.calls == ["restart"]
+
+
+def test_a_refused_website_says_why_and_restarts_nothing(tmp_path):
+    rig = Rig(tmp_path)
+    rig.window.add_website("Blog", "ftp://a.example")
+    assert "http" in rig.window.last_message
+    rig.wait()
+    assert rig.service.calls == [] and rig.saved().websites == {}
+
+
+def test_the_website_dialog_checks_as_you_type(tmp_path):
+    rig = Rig(tmp_path)
+    window = rig.window
+    button(window._website_group, "Add").emit("clicked")
+    dialog = window.website_dialog
+    name, address = window.website_fields
+    assert (name.get_title(), address.get_title()) == ("What you say", "Address")
+    assert name.get_activates_default() and address.get_activates_default()
+    assert dialog.get_default_response() == "add"
+    assert "open YouTube" in name.get_ancestor(Adw.PreferencesGroup).get_description()
+    assert not dialog.get_response_enabled("add")
+    name.set_text("Blog")
+    assert not dialog.get_response_enabled("add") and window.website_note.get_label() == ""
+    address.set_text("ftp://<b>.example")
+    assert not dialog.get_response_enabled("add") and "http" in window.website_note.get_label()
+    assert not window.website_note.get_use_markup() and window.website_note.get_wrap()
+    address.set_text("blog.example")
+    assert dialog.get_response_enabled("add") and window.website_note.get_label() == ""
+    assert not rig.model.user_path.exists()  # nothing is saved before Add
+    dialog.emit("response", "add")
+    assert rig.saved().websites == {"Blog": "https://blog.example"}
+
+
+def test_routines_are_listed_with_what_is_wrong(tmp_path):
+    rows = Rig(tmp_path, LISTS).window.routine_rows
+    assert [row.get_title() for row in rows] == ["good night", "mute", "start <work> & play"]
+    assert rows[0].get_subtitle() == "Skipped: Line 2, “sing <b>”: not a command. Write it as you would say it."
+    assert rows[1].get_subtitle().startswith("Not used: “mute” already does something")
+    assert rows[2].get_subtitle() == "volume 30 · open code"
+    assert not any(row.get_use_markup() for row in rows) and rows[2].get_subtitle_lines() == 3
+
+
+def test_adding_and_removing_routines(tmp_path):
+    rig = Rig(tmp_path)
+    window = rig.window
+    button(window._routine_group, "Add").emit("clicked")
+    dialog = window.routine_dialog
+    said, view = window.routine_fields
+    assert said.get_title() == "When you say" and said.get_activates_default()
+    assert dialog.get_default_response() == "save" and dialog.get_response_label("save") == "Add"
+    assert not view.get_accepts_tab()  # Tab moves on to the buttons
+    assert "one command on each line" in said.get_ancestor(Adw.PreferencesGroup).get_description()
+    assert not dialog.get_response_enabled("save")
+    said.set_text("start work")
+    assert not dialog.get_response_enabled("save") and window.routine_note.get_label() == ""
+    view.get_buffer().set_text("volume 30\nsing <b>\nmute")
+    assert not dialog.get_response_enabled("save")
+    assert window.routine_note.get_label().startswith("Line 2, “sing <b>”: not a command")
+    assert not window.routine_note.get_use_markup() and window.routine_note.get_wrap()
+    assert marked_lines(window) == [2]
+    view.get_buffer().set_text("volume 30\n\nmute")
+    assert dialog.get_response_enabled("save") and window.routine_note.get_label() == ""
+    assert marked_lines(window) == []
+    assert not rig.model.user_path.exists()
+    dialog.emit("response", "save")
+    assert rig.saved().routines == {"start work": ["volume 30", "mute"]}
+    assert [row.get_title() for row in window.routine_rows] == ["start work"]
+    button(window.routine_rows[0], "Remove").emit("clicked")
+    assert rig.saved().routines == {} and window.routine_rows == []
+
+
+def test_editing_a_routine(tmp_path):
+    rig = Rig(tmp_path, LISTS)
+    window = rig.window
+    button(window.routine_rows[0], "Edit").emit("clicked")
+    dialog = window.routine_dialog
+    said, view = window.routine_fields
+    assert dialog.get_heading() == "Edit routine" and dialog.get_response_label("save") == "Save"
+    assert (said.get_text(), steps_of(window)[1]) == ("good night", "pause\nsing <b>")
+    assert not dialog.get_response_enabled("save") and marked_lines(window) == [2]  # said at once
+    view.get_buffer().set_text("pause\nlock the screen")
+    said.set_text("bed time")
+    dialog.emit("response", "save")
+    assert rig.saved().routines == {
+        "start <work> & play": ["volume 30", "open code"], "mute": ["pause"], "bed time": ["pause", "lock the screen"],
+    }
+
+
+def test_pasted_line_endings_are_lines(tmp_path):
+    rig = Rig(tmp_path)
+    dialog = rig.window.ask_routine()
+    rig.window.routine_fields[0].set_text("start work")
+    rig.window.routine_fields[1].get_buffer().set_text("volume 30\rmute\r\npause")
+    dialog.emit("response", "save")
+    assert rig.saved().routines == {"start work": ["volume 30", "mute", "pause"]}
+
+
+def test_cancelling_the_routine_dialog_saves_nothing(tmp_path):
+    rig = Rig(tmp_path)
+    dialog = rig.window.ask_routine()
+    rig.window.routine_fields[0].set_text("start work")
+    rig.window.routine_fields[1].get_buffer().set_text("mute")
+    dialog.emit("response", "cancel")
+    assert not rig.model.user_path.exists()
+
+
+def test_the_new_lists_follow_the_other_two_and_are_disabled_while_the_file_is_damaged(tmp_path):
+    window = Rig(tmp_path, "voice = = 1\n").window
+    groups = [window._nickname_group, window._correction_group, window._routine_group, window._website_group]
+    assert [g.get_title() for g in groups] == ["App nicknames", "Corrections", "Routines", "Websites"]
+    assert not any(group.is_sensitive() for group in groups)
+    shown = [w for w in descendants(window) if w in groups]
+    assert shown == groups

@@ -37,6 +37,8 @@ class Config:
     aliases: dict[str, str] = field(default_factory=dict)
     corrections: dict[str, str] = field(default_factory=dict)  # misheard phrase: command meant
     tasks: dict[str, bool] = field(default_factory=dict)
+    websites: dict[str, str] = field(default_factory=dict)  # what is said: address
+    routines: dict[str, list[str]] = field(default_factory=dict)  # phrase: commands
 
 
 def _read(path: Path) -> dict:
@@ -46,6 +48,13 @@ def _read(path: Path) -> dict:
         return {}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
         raise ConfigError(f"{path}: {error}") from error
+
+
+def _is_a(value, expected) -> bool:
+    if typing.get_origin(expected) is list:
+        item = typing.get_args(expected)[0]
+        return isinstance(value, list) and all(isinstance(v, item) for v in value)
+    return isinstance(value, expected)
 
 
 def _check(path: Path, data: dict) -> dict:
@@ -62,7 +71,7 @@ def _check(path: Path, data: dict) -> dict:
                 data[key] = float(value)
         else:
             item = typing.get_args(expected)[1]
-            valid = isinstance(value, dict) and all(isinstance(v, item) for v in value.values())
+            valid = isinstance(value, dict) and all(_is_a(v, item) for v in value.values())
         if not valid:
             raise ConfigError(f"{path}: '{key}' has the wrong type")
     return data
@@ -95,6 +104,8 @@ def _quote(text: str) -> str:
 
 
 def _value(value) -> str:
+    if isinstance(value, list):
+        return f"[{', '.join(map(_value, value))}]"
     if isinstance(value, bool):
         return "true" if value else "false"
     return repr(value) if isinstance(value, float) else _quote(value)

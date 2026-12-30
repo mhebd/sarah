@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from sarah.config import Config, ConfigError, load_config, save_settings
@@ -120,3 +122,47 @@ def test_corrections_are_kept_as_nicknames_are(tmp_path):
 def test_corrections_are_type_checked(tmp_path, text):
     with pytest.raises(ConfigError):
         load_config(write(tmp_path, text))
+
+
+def test_websites_and_routines_are_kept_as_the_other_tables_are(tmp_path):
+    older = load_config(write(tmp_path, "voice = false\n"))
+    assert (older.websites, older.routines) == ({}, {})
+    path = tmp_path / "sub" / "config.toml"
+    websites = {'My "site" \\ [1]': 'https://example.com/a?q="b"&c=\\[d]', "বাংলা": "https://example.com/বাংলা"}
+    routines = {'say "a" \\ [b]': ['open "x" \\ y', "[volume 30]", "বাংলা লেখা", "a, b # c = d"], "empty": []}
+    save_settings(path, {"websites": websites, "routines": routines})
+    config = load_config(tmp_path / "none.toml", path)
+    assert (config.websites, config.routines) == (websites, routines)
+    save_settings(path, {"voice": False})  # writing something else keeps them
+    config = load_config(tmp_path / "none.toml", path)
+    assert (config.websites, config.routines) == (websites, routines)
+
+
+def test_the_users_websites_and_routines_replace_the_whole_table(tmp_path):
+    defaults = write(tmp_path, '[websites]\na = "https://a.example"\n[routines]\n"r one" = ["mute"]\n')
+    user = tmp_path / "user.toml"
+    user.write_text("voice = false\n")
+    config = load_config(defaults, user)
+    assert (config.websites, config.routines) == ({"a": "https://a.example"}, {"r one": ["mute"]})
+    save_settings(user, {"websites": {}, "routines": {}})
+    config = load_config(defaults, user)
+    assert (config.websites, config.routines) == ({}, {})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "websites = 3\n", "[websites]\na = 1\n", '[websites]\na = ["b"]\n',
+        "routines = 3\n", '[routines]\na = "mute"\n', "[routines]\na = [1]\n", '[routines]\na = [["mute"]]\n',
+    ],
+)
+def test_websites_and_routines_are_type_checked(tmp_path, text):
+    with pytest.raises(ConfigError, match="has the wrong type"):
+        load_config(write(tmp_path, text))
+
+
+def test_the_project_starts_with_a_few_websites_and_no_routine(tmp_path):
+    config = load_config(Path(__file__).resolve().parents[1] / "config.toml")
+    assert list(config.websites) == ["YouTube", "Google", "Gmail", "Facebook", "GitHub", "WhatsApp"]
+    assert all(address.startswith("https://") for address in config.websites.values())
+    assert config.routines == {}
