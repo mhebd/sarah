@@ -19,6 +19,8 @@ ALL_VERBS = VERBS | MOVE_VERBS | WINDOW_VERBS.keys()
 _VERB_STARTS = {"maxim": "maximize", "minim": "minimize", "resto": "restore"}
 # ways of saying "the window in front of me"
 THIS_WINDOW = {"this", "it", "this window", "that window", "my window", "current window", "active window", "window", "this app", "that app", "current app", "app"}
+# said to people, never a place to switch to
+NOT_APPS = {"bed", "sleep", "hell", "work", "school"}
 # "all windows but Terminal" must never be taken for Terminal
 EXCLUDING = {"but", "except", "excluding", "without", "besides", "not", "other", "others"}
 OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
@@ -26,11 +28,17 @@ OWN_NAMES = WAKE_NAMES | {f"{name}'s" for name in WAKE_NAMES}
 
 @dataclass(frozen=True)
 class Parsed:
-    kind: Literal["open", "move", "close", "minimize", "maximize", "restore", "only_wake", "other"]
+    kind: Literal[
+        "open", "move", "close", "minimize", "maximize", "restore", "shrink", "desktop", "switch", "tile", "workspace",
+        "volume", "media", "brightness", "dark_mode", "quiet", "screenshot", "lock",
+        "time", "date", "battery", "timer", "cancel_timer", "timer_left", "only_wake", "other",
+    ]
     name: str = ""
     workspace: int | None = None  # counted from 1
     display: Literal["primary", "secondary"] | None = None
     every: bool = False  # all windows of the app
+    option: str = ""  # such as "up", "left" or "next"; "go" for a switch asked as "go to"
+    amount: int | None = None  # percent, or for a timer seconds
 
 
 _CARDINALS = "one two three four five six seven eight nine ten".split()
@@ -61,6 +69,55 @@ _PLACE = re.compile(
     rf"|(?(prep)(?:(?P<count>{_COUNT}|{_HEARD}) {_SPACE}|(?P<heard>{_HEARD}) (?:display|screen|monitor))|(?!))"
     r")$"
 )
+
+
+_UNITS = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_NUM = rf"(?:\d+|(?:(?:a|one) )?hundred|(?:{'|'.join(_TENS)})(?: (?:{'|'.join(_UNITS[1:10])}))?|{'|'.join(_UNITS)})"
+_TIME_UNITS = {"hour": 3600, "minute": 60, "second": 1}
+_SPAN = rf"(?:half (?:(?:a|an) )?(?:hour|minute)|(?:{_NUM}|a|an) (?:hour|minute|second)s?)"
+_DURATION = rf"(?P<duration>{_SPAN}(?: (?:and )?{_SPAN})*)"
+_LEVEL = "(?P<what>volume|brightness)"
+_DARK = "dark ?mode"
+_DND = "(?:do not|don't|dont) disturb"
+_SAME_OPTION = {"increase": "up", "decrease": "down", "resume": "play", "stop": "pause", "un mute": "unmute"}
+
+# Whole commands that name no app, without "the", "my" and "please": (pattern, kind, its option)
+_WHOLE = [
+    (re.compile(pattern), kind, option)
+    for pattern, kind, option in (
+        (r"show desktop|minimi[sz]e all windows", "desktop", ""),
+        (rf"{_LEVEL} (?P<option>up|down)", "level", ""),
+        (rf"turn (?P<option>up|down) {_LEVEL}", "level", ""),
+        (rf"turn {_LEVEL} (?P<option>up|down)", "level", ""),
+        (rf"(?P<option>increase|decrease) {_LEVEL}", "level", ""),
+        (rf"(?:(?:set|turn) {_LEVEL} to|(?P<bare>volume|brightness)) (?P<percent>{_NUM})(?: per ?cent)?", "level", ""),
+        (r"(?P<option>mute|unmute|un mute)(?: (?:volume|sound))?", "volume", ""),
+        (r"(?P<option>play|pause|resume)", "media", ""),
+        (r"(?P<option>stop|play|pause|resume) (?:music|song|video)", "media", ""),
+        (r"(?P<option>next|previous) (?:song|track|video)", "media", ""),
+        (rf"(?:turn )?{_DARK} (?P<option>on|off)|turn (?P<other>on|off) {_DARK}", "dark_mode", ""),
+        (r"(?:turn )?light mode on|turn on light mode", "dark_mode", "off"),
+        (rf"(?:turn )?{_DND} (?P<option>on|off)|turn (?P<other>on|off) {_DND}", "quiet", ""),
+        (r"take (?:a )?screen ?shot", "screenshot", ""),
+        (r"lock (?:screen|computer)", "lock", ""),
+        (r"what time(?: is|'s|s) it|(?:what(?: is|'s|s)|tell me) time", "time", ""),
+        (r"(?:what(?: is|'s|s) (?:date|today'?s date)|what day is it)(?: today)?", "date", ""),
+        (r"battery(?: level)?|how much battery(?: is|'s) left", "battery", ""),
+        (rf"(?:(?:set|start) )?(?:(?:a|an) )?{_DURATION} timer", "timer", ""),
+        (rf"(?:(?:set|start) (?:(?:a|an) )?)?timer (?:(?:for|of) )?{_DURATION}", "timer", ""),
+        (r"(?:cancel|stop) (?:all )?timers?", "cancel_timer", ""),
+        (r"how much time(?: is|'s)? left(?: on (?:all )?timers?)?", "timer_left", ""),
+    )
+]
+# commands that name a window; the name keeps its own words
+_SIZE = re.compile(r"make (?P<name>.+?) (?P<size>small|smaller|big|bigger|full screen|fullscreen)")
+_TILE = re.compile(
+    r"(?:put|move) (?P<name>.+?) (?:on to|onto|on|to) (?:(?:the|my) )?(?P<side>left|right)(?: (?:side|half))?"
+)
+_SWITCH = re.compile(r"(?P<verb>switch|go) to (?P<name>.+)")
+_GO = re.compile(r"(?:go|switch) (?P<where>.+)")
+_NEXT = re.compile(rf"(?:(?:to|2) )?(?:(?:the|my) )?(?P<option>next|previous) {_SPACE}")
 
 
 def _words(text: str) -> list[str]:
@@ -123,19 +180,114 @@ def _window_action(kind: str, name: str) -> Parsed:
     return Parsed(kind, name, every=bool(said_all))
 
 
-def parse(text: str) -> Parsed:
-    words = _words(text)
-    heard_name = [i for i, word in enumerate(words) if word in WAKE_NAMES]
-    if heard_name:
-        # the last name that a command follows: "Sarah open Sarah Settings" has two
-        start = next(
-            (i for i in reversed(heard_name) if _verb(_request(words[i + 1 :]).partition(" ")[0]) in ALL_VERBS),
-            heard_name[-1],
-        )
-        words = words[start + 1 :]
-    rest = _request(words)
-    if rest in ("", "hey"):
-        return Parsed("only_wake")
+def _number(said: str) -> int:
+    """The value of what matched `_NUM`, or "a" or "an"."""
+    words = said.split()
+    if words[-1] == "hundred":
+        return 100
+    if said.isdigit():
+        return int(said)
+    if said in ("a", "an"):
+        return 1
+    tens = 10 * (2 + _TENS.index(words[0])) if words[0] in _TENS else 0
+    return tens + (_UNITS.index(words[-1]) if words[-1] in _UNITS else 0)
+
+
+def _seconds(duration: str) -> int:
+    total = 0
+    for span in re.finditer(_SPAN, duration):
+        *count, unit = span[0].split()
+        size = _TIME_UNITS[unit.removesuffix("s")]
+        total += size // 2 if count[0] == "half" else _number(" ".join(count)) * size
+    return total
+
+
+def _whole(plain: str) -> Parsed | None:
+    """A command that names no app."""
+    for pattern, kind, option in _WHOLE:
+        if not (match := pattern.fullmatch(plain)):
+            continue
+        found = match.groupdict()
+        option = option or found.get("option") or found.get("other") or ""
+        amount = None
+        if kind == "level":
+            kind = found.get("what") or found["bare"]
+        if found.get("percent"):
+            amount = _number(found["percent"])
+            if amount > 100:
+                return None
+        if found.get("duration"):
+            amount = _seconds(found["duration"])
+        return Parsed(kind, option=_SAME_OPTION.get(option, option), amount=amount)
+    return None
+
+
+def _app_name(said: str) -> str:
+    name = clean_name(said)
+    return name if name in THIS_WINDOW else name.removeprefix("my ")
+
+
+def _has_place(name: str) -> bool:
+    return _split_place(f"to {name}")[1:] != (None, None)
+
+
+def _workspace(asked: str) -> Parsed | None:
+    """"go to second workspace" and the like."""
+    if not (match := _GO.fullmatch(asked)):
+        return None
+    where = match["where"]
+    if step := _NEXT.fullmatch(where):
+        return Parsed("workspace", option=step["option"])
+    over, workspace, display = _split_place(where)
+    if not (workspace or display):
+        over, workspace, display = _split_place(f"to {where}")  # a lost "to"
+    if workspace and not display and not over:
+        return Parsed("workspace", workspace=workspace)
+    return None
+
+
+def _switch(asked: str) -> Parsed | None:
+    if not (match := _SWITCH.fullmatch(asked)):
+        return None
+    name = _app_name(match["name"])
+    go = match["verb"] == "go"
+    if name not in THIS_WINDOW:
+        name = name.removesuffix(" window")
+    words = name.split()
+    if (
+        not words or name in THIS_WINDOW or words[0] in ("all", "next", "previous") or name in ("workspace", "work space")
+        or EXCLUDING & set(words) or _has_place(name) or (go and name in NOT_APPS)
+    ):
+        return None
+    return Parsed("switch", name, option="go" if go else "")
+
+
+def _on_a_window(asked: str) -> Parsed | None:
+    """Make a window small or big, or put it on one side."""
+    if match := _SIZE.fullmatch(asked):
+        name = _app_name(match["name"])
+        if _has_place(name):
+            return None
+        return _window_action("shrink" if match["size"].startswith("small") else "maximize", name)
+    if match := _TILE.fullmatch(asked):
+        name = _app_name(match["name"])
+        if name not in THIS_WINDOW:
+            name = name.removesuffix(" window")
+        words = name.split()
+        if words and words[0] != "all" and not EXCLUDING & set(words) and not _has_place(name):
+            return Parsed("tile", name, option=match["side"])
+    return None
+
+
+def _command(rest: str) -> Parsed:
+    """What was asked for, with the name and "can you" taken off."""
+    asked = re.sub(r"( please| for me)+$", "", rest)
+    plain = " ".join(re.sub(r"\b(please|the|my|for me)\b", " ", rest).split())
+    return _whole(plain) or _workspace(asked) or _switch(asked) or _on_a_window(asked) or _app_command(rest)
+
+
+def _app_command(rest: str) -> Parsed:
+    """Open, move, close, minimize, maximize and restore."""
     verb, _, said = rest.partition(" ")
     verb = _verb(verb)
     name, workspace, display = _split_place(said, opening=verb in VERBS)
@@ -156,3 +308,23 @@ def parse(text: str) -> Parsed:
     if verb in WINDOW_VERBS and not (workspace or display) and rest != "quit it":  # said to people too
         return _window_action(WINDOW_VERBS[verb], name)
     return Parsed("other")
+
+
+def _is_command(words: list[str]) -> bool:
+    rest = _request(words)
+    return _verb(rest.partition(" ")[0]) in ALL_VERBS or _command(rest).kind != "other"
+
+
+def parse(text: str) -> Parsed:
+    words = _words(text)
+    heard_name = [i for i, word in enumerate(words) if word in WAKE_NAMES]
+    if heard_name:
+        # the last name that a command follows: "Sarah open Sarah Settings" has two
+        start = next((i for i in reversed(heard_name) if _is_command(words[i + 1 :])), heard_name[-1])
+        words = words[start + 1 :]
+    rest = _request(words)
+    if rest in ("", "hey"):
+        return Parsed("only_wake")
+    return _command(rest)
+
+

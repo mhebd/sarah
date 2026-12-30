@@ -14,7 +14,7 @@ from sarah.intent import Parsed, has_wake_name, parse, is_settings_request
         ("Hey Sarah.", Parsed("only_wake")),
         ("", Parsed("only_wake")),
         ("Sarah open", Parsed("other")),
-        ("Sarah what time is it", Parsed("other")),
+        ("Sarah what time is it", Parsed("time")),
         ("Sarah don't open Claude", Parsed("other")),
     ],
 )
@@ -268,3 +268,241 @@ def test_parse_takes_sound_alikes_only_where_a_place_belongs(text, expected):
 )
 def test_a_window_action_with_a_misheard_place_is_not_a_command(said):
     assert parse(f"Sarah {said}") == Parsed("other")
+
+
+def said(text):
+    return parse(f"Hey Sarah, {text}")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("make this small.", Parsed("shrink", "this")),
+        ("make it smaller", Parsed("shrink", "it")),
+        ("make this window smaller please", Parsed("shrink", "this window")),
+        ("please make the terminal small", Parsed("shrink", "terminal")),
+        ("make my Chrome window small", Parsed("shrink", "chrome")),
+        ("make all Chrome windows smaller", Parsed("shrink", "chrome", every=True)),
+        ("make Sarah Settings small", Parsed("shrink", "sarah settings")),
+        ("make Terminal big", Parsed("maximize", "terminal")),
+        ("make it bigger.", Parsed("maximize", "it")),
+        ("can you make this window full screen", Parsed("maximize", "this window")),
+        ("make Chrome fullscreen for me", Parsed("maximize", "chrome")),
+    ],
+)
+def test_parse_making_a_window_smaller_or_bigger(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize("text", ["show desktop", "show the desktop.", "minimize all windows", "minimise all the windows", "minimize all my windows please"])
+def test_parse_showing_the_desktop(text):
+    assert said(text) == Parsed("desktop")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("switch to Chrome.", Parsed("switch", "chrome")),
+        ("can you switch to the Google Chrome window", Parsed("switch", "google chrome")),
+        ("switch to my terminal please", Parsed("switch", "terminal")),
+        ("switch to Sarah Settings", Parsed("switch", "sarah settings")),
+        ("switch to google workspace one", Parsed("switch", "google workspace one")),
+        # "go to" is also how people talk, so the assistant says nothing if there is no such app
+        ("go to Chrome", Parsed("switch", "chrome", option="go")),
+        ("go to the files", Parsed("switch", "files", option="go")),
+    ],
+)
+def test_parse_switching_to_an_app(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("put Chrome on the left", Parsed("tile", "chrome", option="left")),
+        ("move Chrome to the right side.", Parsed("tile", "chrome", option="right")),
+        ("put this window on the left half", Parsed("tile", "this window", option="left")),
+        ("move it to the right", Parsed("tile", "it", option="right")),
+        ("put the Google Chrome window onto the left", Parsed("tile", "google chrome", option="left")),
+        ("please move my terminal on to the right half please", Parsed("tile", "terminal", option="right")),
+        ("move Sarah Settings to the left", Parsed("tile", "sarah settings", option="left")),
+    ],
+)
+def test_parse_putting_a_window_on_one_side(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("go to second workspace.", Parsed("workspace", workspace=2)),
+        ("switch to the second work space", Parsed("workspace", workspace=2)),
+        ("go to workspace 2", Parsed("workspace", workspace=2)),
+        ("switch to workspace number three please", Parsed("workspace", workspace=3)),
+        ("go to the 3rd workspace", Parsed("workspace", workspace=3)),
+        ("go to workspace to", Parsed("workspace", workspace=2)),
+        ("go to my first workspace", Parsed("workspace", workspace=1)),
+        # a lost "to", and the sound-alikes of a Bangla accent
+        ("go second workspace", Parsed("workspace", workspace=2)),
+        ("go to fast workspace", Parsed("workspace", workspace=1)),
+        ("switch to shaken workspace", Parsed("workspace", workspace=2)),
+        ("go 2 second workspace", Parsed("workspace", workspace=2)),
+        ("go to next workspace", Parsed("workspace", option="next")),
+        ("switch to the previous workspace.", Parsed("workspace", option="previous")),
+        ("go 2 next workspace", Parsed("workspace", option="next")),
+        ("go next workspace", Parsed("workspace", option="next")),
+    ],
+)
+def test_parse_going_to_a_workspace(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("volume up.", Parsed("volume", option="up")),
+        ("volume down", Parsed("volume", option="down")),
+        ("turn up the volume", Parsed("volume", option="up")),
+        ("turn down the volume please", Parsed("volume", option="down")),
+        ("turn the volume up", Parsed("volume", option="up")),
+        ("turn my volume down", Parsed("volume", option="down")),
+        ("increase the volume", Parsed("volume", option="up")),
+        ("decrease volume", Parsed("volume", option="down")),
+        ("volume 50", Parsed("volume", amount=50)),
+        ("volume 50%.", Parsed("volume", amount=50)),
+        ("volume 50 percent", Parsed("volume", amount=50)),
+        ("set the volume to fifty", Parsed("volume", amount=50)),
+        ("turn the volume to twenty five percent", Parsed("volume", amount=25)),
+        ("set volume to twenty-five", Parsed("volume", amount=25)),
+        ("volume zero", Parsed("volume", amount=0)),
+        ("volume one hundred", Parsed("volume", amount=100)),
+        ("set the volume to a hundred per cent", Parsed("volume", amount=100)),
+        ("mute.", Parsed("volume", option="mute")),
+        ("unmute", Parsed("volume", option="unmute")),
+        ("un-mute the sound", Parsed("volume", option="unmute")),
+        ("mute the volume", Parsed("volume", option="mute")),
+        ("brightness up", Parsed("brightness", option="up")),
+        ("turn the brightness down", Parsed("brightness", option="down")),
+        ("increase the brightness", Parsed("brightness", option="up")),
+        ("brightness 70 percent", Parsed("brightness", amount=70)),
+        ("set the brightness to seventy", Parsed("brightness", amount=70)),
+    ],
+)
+def test_parse_volume_and_brightness(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,option",
+    [
+        ("play", "play"), ("pause.", "pause"), ("resume", "play"), ("stop the music", "pause"),
+        ("play music", "play"), ("pause the video", "pause"), ("resume the song", "play"), ("pause my music", "pause"),
+        ("next song", "next"), ("next track", "next"), ("the next video please", "next"),
+        ("previous song", "previous"), ("previous track.", "previous"), ("previous video", "previous"),
+    ],
+)
+def test_parse_the_player(text, option):
+    assert said(text) == Parsed("media", option=option)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("dark mode on", Parsed("dark_mode", option="on")),
+        ("dark mode off.", Parsed("dark_mode", option="off")),
+        ("turn on dark mode", Parsed("dark_mode", option="on")),
+        ("turn off the dark mode", Parsed("dark_mode", option="off")),
+        ("turn dark mode on", Parsed("dark_mode", option="on")),
+        ("light mode on", Parsed("dark_mode", option="off")),
+        ("turn on light mode", Parsed("dark_mode", option="off")),
+        ("do not disturb on", Parsed("quiet", option="on")),
+        ("don't disturb off", Parsed("quiet", option="off")),
+        ("turn on do not disturb", Parsed("quiet", option="on")),
+        ("turn off do not disturb.", Parsed("quiet", option="off")),
+        ("turn do not disturb on", Parsed("quiet", option="on")),
+        ("take a screenshot", Parsed("screenshot")),
+        ("take screen shot.", Parsed("screenshot")),
+        ("lock the screen", Parsed("lock")),
+        ("lock my computer", Parsed("lock")),
+        ("lock screen", Parsed("lock")),
+    ],
+)
+def test_parse_screen_and_notifications(text, expected):
+    assert said(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,kind",
+    [
+        ("what time is it?", "time"), ("what's the time", "time"), ("whats the time", "time"),
+        ("what is the time", "time"), ("what time's it", "time"), ("tell me the time", "time"),
+        ("what's the date?", "date"), ("what is the date today", "date"), ("what day is it", "date"),
+        ("what's today's date", "date"),
+        ("battery", "battery"), ("how much battery is left?", "battery"), ("battery level", "battery"),
+        ("cancel the timer", "cancel_timer"), ("stop the timer.", "cancel_timer"), ("cancel all timers", "cancel_timer"),
+        ("how much time is left", "timer_left"), ("how much time is left on the timer?", "timer_left"),
+        ("how much time's left", "timer_left"),
+    ],
+)
+def test_parse_questions_and_timers(text, kind):
+    assert said(text) == Parsed(kind)
+
+
+@pytest.mark.parametrize(
+    "text,seconds",
+    [
+        ("set a timer for 10 minutes.", 600),
+        ("set a timer for ten minutes", 600),
+        ("set timer for 1 minute", 60),
+        ("set a 10-minute timer", 600),
+        ("10 minute timer", 600),
+        ("start a timer for 5 minutes", 300),
+        ("timer for 90 seconds", 90),
+        ("set a timer for 1 hour 30 minutes", 5400),
+        ("set a timer for 1 hour and 30 minutes", 5400),
+        ("set a timer for one hour, thirty minutes please", 5400),
+        ("set a timer for half an hour", 1800),
+        ("set a timer for an hour", 3600),
+        ("set a minute timer", 60),
+        ("set a timer for twenty five seconds", 25),
+        ("set a timer for 120 minutes", 7200),
+        ("set a timer for 30 hours", 108000),  # too long: the timer says so
+    ],
+)
+def test_parse_setting_a_timer(text, seconds):
+    assert said(text) == Parsed("timer", amount=seconds)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "play despacito", "volume of the box", "pause for a second and listen", "what time is it in London",
+        "go to sleep", "go to hell", "go to bed", "make coffee", "make terminal", "put chrome on the left display",
+        "stop", "next", "stop it", "volume", "volume 150", "volume 1.5", "volume up a lot", "brightness of the sun",
+        "set a timer", "set a timer for 10", "set a timer for 1.5 hours", "set a timer for 1:30", "timer",
+        "switch to this window", "switch to it", "switch to the second display", "switch to next window",
+        "switch to Chrome on second workspace", "go to workspace", "go to the next", "go home", "go to the main display",
+        "switch off", "lock the door", "take a picture", "dark mode", "light mode off", "do not disturb",
+        "don't disturb me", "show me the desktop photos", "put all windows on the left", "make all windows small",
+        "make all windows but Terminal small", "make the second workspace big", "put Chrome left", "mute yourself",
+        "what is the battery made of", "tell me the time in Dhaka", "cancel", "make small",
+    ],
+)
+def test_what_does_not_fit_exactly_is_not_a_command(text):
+    assert said(text) == Parsed("other")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        # names are not repaired or taken for the new words
+        ("open Timer", Parsed("open", "timer")),
+        ("start Pomodoro timer", Parsed("open", "pomodoro timer")),
+        ("open Battery Monitor", Parsed("open", "battery monitor")),
+        ("open Downloads folder", Parsed("open", "downloads folder")),
+        ("open the Downloads", Parsed("open", "downloads")),
+        ("close Music", Parsed("close", "music")),
+    ],
+)
+def test_the_older_commands_are_understood_as_before(text, expected):
+    assert said(text) == expected

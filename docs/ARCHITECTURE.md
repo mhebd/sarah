@@ -34,7 +34,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/wake.py` | wake detector behind one interface | openWakeWord speech embeddings |
 | `sarah/enroll.py` | live training, writes the voiceprint | audio, wake |
 | `sarah/stt.py` | command audio to text | faster-whisper |
-| `sarah/intent.py` | text to "open", "move", "close", "minimize", "maximize" or "restore" and a name, with a workspace or display for the first two | none |
+| `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount | none |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup and speech | `notify-send`, `spd-say` |
 
