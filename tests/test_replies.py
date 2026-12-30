@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import sarah
-from sarah import desktop, facts, media, sound
+from sarah import desktop, facts, media, notes, reminders, sound, sums
 from sarah.assistant import NO_EXTENSION
 from sarah.replies import in_language
 from sarah.tasks import TASKS
@@ -233,6 +233,8 @@ FILLED = {
     "_words(seconds)": ["10 minutes"], "_words(math.ceil(end - now))": ["1 hour 5 minutes"],
     "now.hour % 12 or 12": ["9"], "now.minute": ["05"], "'AM' if now.hour < 12 else 'PM'": ["AM", "PM"],
     "DAYS[today.weekday()]": ["Monday"], "today.day": ["5"], "MONTHS[today.month - 1]": ["January"],
+    "when": ["today at 5:00 PM", "on 5 March at 9:00 AM"], "listed": ["today at 5:00 PM: hello"],
+    "more": ["", "; and 2 more"],
 }
 
 
@@ -286,3 +288,101 @@ def test_every_reply_written_out_in_the_code_is_translated():
     for reply in (reply for found in replies.values() for reply in found):
         said = in_language("bn", reply)
         assert said != reply and any("\u0980" <= char <= "\u09ff" for char in said), f"no Bangla for: {reply}"
+
+
+@pytest.mark.parametrize(
+    "english,bangla",
+    [
+        ("I'll remind you today at 5:00 PM: call Rahim", "আজ বিকেল ৫টায় মনে করিয়ে দেব: call Rahim"),
+        ("I'll remind you tomorrow at 9:30 AM: this window", "আগামীকাল সকাল ৯টা ৩০ মিনিটে মনে করিয়ে দেব: this window"),
+        ("I'll remind you on 5 March 2027 at 12:00 PM: x", "৫ মার্চ, ২০২৭ দুপুর ১২টায় মনে করিয়ে দেব: x"),
+        ("Reminder: call Rahim at 5", "রিমাইন্ডার: call Rahim at 5"),
+        ("Reminder for yesterday at 11:00 PM: the shop isn't open", "গতকাল রাত ১১টার রিমাইন্ডার: the shop isn't open"),
+        ("Cancelled the reminder for on 5 March at 8:05 AM: eat", "৫ মার্চ সকাল ৮টা ৫ মিনিটের রিমাইন্ডার বাতিল করেছি: eat"),
+        ("Your reminders: today at 5:00 PM: a; b: c; tomorrow at 9:00 AM: d; and 2 more",
+         "আপনার রিমাইন্ডার: আজ বিকেল ৫টায়: a; b: c; আগামীকাল সকাল ৯টায়: d; আরও ২টি আছে"),
+        ("3 more reminders are on the screen", "আরও ৩টি রিমাইন্ডার স্ক্রিনে আছে"),
+        ("Noted: the shop isn't open", "লিখে রাখলাম: the shop isn't open"),
+        ("Noted: this window", "লিখে রাখলাম: this window"),
+        ("Noted: 2 plus 2 is 4", "লিখে রাখলাম: 2 plus 2 is 4"),
+        ("Starting start work", "start work শুরু করছি"),
+        ("I skipped “open Gone App”", "“open Gone App” বাদ দিয়েছি"),
+        ("Opening your notes", "আপনার নোট খুলছি"),
+        ("I couldn't open your notes", "আপনার নোট খুলতে পারিনি"),
+        ("15 percent of 2400 is 360", "২৪০০-এর ১৫ শতাংশ হলো ৩৬০"),
+        ("12 times 8 is 96", "১২ গুণ ৮ হলো ৯৬"),
+        ("100 divided by 4 is 25", "১০০ ভাগ ৪ হলো ২৫"),
+        ("25 plus 17 minus 3 is 39", "২৫ যোগ ১৭ বিয়োগ ৩ হলো ৩৯"),
+        ("Square root of 144 is 12", "১৪৪-এর বর্গমূল হলো ১২"),
+        ("5 squared is 25", "৫-এর বর্গ হলো ২৫"),
+        ("2 cubed is 8", "২-এর ঘন হলো ৮"),
+        ("Minus 5 plus 3 is -2", "মাইনাস ৫ যোগ ৩ হলো মাইনাস ২"),
+        ("10 percent of 20 percent of 50 is 1", "৫০-এর ২০ শতাংশ-এর ১০ শতাংশ হলো ১"),
+    ],
+)
+def test_bangla_for_daily_tasks(english, bangla):
+    assert in_language("bn", english) == bangla
+    assert in_language("en", english) == english
+
+
+def test_every_sum_reply_is_translated():
+    asked = [
+        "what is 15 percent of 2400", "12 times 8", "12 into 8", "100 divided by 3", "25 plus 17 minus 3",
+        "square root of 144", "square root of 2 plus 1", "5 squared", "3 cubed", "minus 5 plus 2", "5 minus minus 2",
+        "negative 4 times 2.5", "the square root of 16 squared", "50 percent of square root of 81",
+        "7 % of 1,500", "1 / 0", "square root of minus 4", "999999999 times 999999999", "2 x 3 + 4 ÷ 2 - 1",
+    ]
+    for said in asked:
+        reply = sums.answer(said)
+        assert reply, said
+        bangla_only(reply)
+
+
+def test_every_reminder_reply_is_translated(tmp_path):
+    now = [datetime(2026, 12, 30, 10, 0)]
+    kept = reminders.Reminders(tmp_path / "reminders.json", lambda: now[0])
+    text = "দুধ কেনা"
+    replies = [kept.upcoming().reply, kept.cancel_all().reply, kept.cancel_last().reply]
+    for ahead in (
+        timedelta(minutes=5), timedelta(hours=9, minutes=30), timedelta(days=1), timedelta(days=40),
+        timedelta(days=360),
+    ):
+        replies.append(kept.add(reminders.Reminder(now[0] + ahead, text)).reply)
+        replies.append(kept.upcoming().reply)
+    replies.append(kept.cancel_last().reply)
+    replies.append(kept.cancel_all().reply)
+    kept.add(reminders.Reminder(now[0] + timedelta(minutes=1), text))
+    replies.append(kept.cancel_all().reply)
+    for minutes in (1, 3):
+        kept.add(reminders.Reminder(now[0] + timedelta(minutes=minutes), text))
+    now[0] += timedelta(minutes=4)
+    replies += kept.due()
+    kept.add(reminders.Reminder(now[0] + timedelta(minutes=1), text))
+    now[0] += timedelta(days=3)
+    replies += kept.due()
+    replies.append("5 more reminders are on the screen")
+    assert len(replies) > 15
+    for reply in replies:
+        bangla_only(reply)
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        reminders.NO_TEXT, reminders.NOTHING, reminders.PAST, reminders.FAR, reminders.LONG, reminders.FULL,
+        reminders.NONE, reminders.NOT_SAVED, reminders.NOT_CANCELLED, reminders.UNREADABLE, reminders.REPEATS,
+        notes.NOT_HEARD, notes.NOT_SAVED, notes.LEADS_OUT, notes.NONE, notes.NOT_OPENED,
+    ],
+)
+def test_the_fixed_replies_of_notes_and_reminders(outcome):
+    bangla_only(outcome.reply)
+
+
+@pytest.mark.parametrize("reply", [reminders.DAMAGED, "Go ahead", "OK, no note"])
+def test_other_fixed_replies_of_daily_tasks(reply):
+    bangla_only(reply)
+
+
+def test_the_times_left_in_english_are_the_commands_to_say():
+    said = in_language("bn", reminders.NO_TIME.reply)
+    assert "কখন" in said and "“at 5 PM”" in said and "“in 20 minutes”" in said

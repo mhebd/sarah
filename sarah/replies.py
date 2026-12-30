@@ -20,6 +20,17 @@ _UNITS = {"hour": "ঘণ্টা", "minute": "মিনিট", "second": "স
 _DURATION = r"((?:\d+ (?:hour|minute|second)s?(?: (?=\d))?)+)"
 
 
+# when a reminder is for, as sarah/reminders.py says it
+_WHEN = (
+    rf"(?:today|tomorrow|yesterday|on \d{{1,2}} (?:{'|'.join(_MONTHS)})(?: \d{{4}})?) at \d{{1,2}}:\d\d (?:AM|PM)"
+)
+_RELATIVE = {"today": "আজ", "tomorrow": "আগামীকাল", "yesterday": "গতকাল"}
+_SIGNS = {"plus": "যোগ", "minus": "বিয়োগ", "times": "গুণ", "divided by": "ভাগ"}
+_POWERS = {"squared": "বর্গ", "cubed": "ঘন"}
+# what a sum is read back with; see sarah/sums.py
+_SUM_WORD = rf"\d+(?:\.\d+)?|percent of|[Ss]quare root of|[Mm]inus|{'|'.join([*_SIGNS, *_POWERS])}"
+
+
 def _digits(text: str) -> str:
     return text.translate(_BANGLA_DIGITS)
 
@@ -32,12 +43,77 @@ def _duration(said: str, of: bool = False) -> str:
     return bangla + ("র" if bangla.endswith("ঘণ্টা") else "ের")
 
 
-def _time(match: re.Match) -> str:
-    hour, minute, half = int(match[1]), int(match[2]), match[3]
-    of_day = hour % 12 + (12 if half == "PM" else 0)
+def _clock(hour: str, minute: str, half: str) -> str:
+    """"সন্ধ্যা ৬টা ১৫ মিনিট"."""
+    of_day = int(hour) % 12 + (12 if half == "PM" else 0)
     part = next(name for start, name in _PARTS_OF_DAY if of_day >= start)
-    minutes = f" {_digits(str(minute))} মিনিট" if minute else ""
-    return f"এখন {part} {_digits(str(hour))}টা{minutes}"
+    minutes = f" {_digits(str(int(minute)))} মিনিট" if int(minute) else ""
+    return f"{part} {_digits(str(int(hour)))}টা{minutes}"
+
+
+def _time(match: re.Match) -> str:
+    return f"এখন {_clock(match[1], match[2], match[3])}"
+
+
+def _when(said: str, of: bool = False) -> str:
+    """"today at 5:00 PM" in Bangla, as said for a time: "আজ বিকেল ৫টায়"; with `of`, "৫টার"."""
+    day, clock = said.split(" at ")
+    if day in _RELATIVE:
+        day = _RELATIVE[day]
+    else:
+        _, number, month, *year = day.split()
+        day = f"{_digits(number)} {_MONTHS[month]}" + (f", {_digits(year[0])}" if year else "")
+    hour, rest = clock.split(":")
+    at = _clock(hour, *rest.split())
+    if at.endswith("মিনিট"):
+        return f"{day} {at}{'ের' if of else 'ে'}"
+    return f"{day} {at}{'র' if of else 'য়'}"
+
+
+def _listed(body: str) -> str:
+    """The reminders of "Your reminders: ...": their own words may hold "; " and ": "."""
+    more = re.fullmatch(r"(.*); and (\d+) more", body, re.DOTALL)
+    if more:
+        body = more[1]
+    entries = []
+    for entry in re.split(rf"; (?={_WHEN}: )", body):
+        when, _, text = entry.partition(": ")
+        entries.append(f"{_when(when)}: {text}")
+    if more:
+        entries.append(f"আরও {_digits(more[2])}টি আছে")
+    return "আপনার রিমাইন্ডার: " + "; ".join(entries)
+
+
+def _sum(message: str) -> str | None:
+    """"15 percent of 2400 is 360" in Bangla, or None if `message` is no sum."""
+    if not (match := re.fullmatch(r"(.+) is (-?)(\d+(?:\.\d+)?)", message)):
+        return None
+    words = [word.lower() for word in re.findall(_SUM_WORD, match[1])]
+    if " ".join(words) != match[1].lower():
+        return None
+
+    def factor(i: int) -> tuple[str, int]:
+        word = words[i]
+        if word in ("minus", "square root of"):
+            said, i = factor(i + 1)
+            return (f"মাইনাস {said}" if word == "minus" else f"{said}-এর বর্গমূল"), i
+        said, i = _digits(word), i + 1
+        if words[i : i + 1] == ["percent of"]:  # it takes in what follows it
+            of, i = factor(i + 1)
+            return f"{of}-এর {said} শতাংশ", i
+        while i < len(words) and words[i] in _POWERS:
+            said, i = f"{said}-এর {_POWERS[words[i]]}", i + 1
+        return said, i
+
+    try:
+        said, i = factor(0)
+        while i < len(words):
+            sign = _SIGNS[words[i]]
+            following, i = factor(i + 1)
+            said = f"{said} {sign} {following}"
+    except (IndexError, KeyError):
+        return None
+    return f"{said} হলো {'মাইনাস ' if match[2] else ''}{_digits(match[3])}"
 
 
 def _date(match: re.Match) -> str:
@@ -57,6 +133,20 @@ _WORKED_OUT = [
     (rf"Timer set for {_DURATION}", lambda m: f"{_duration(m[1], of=True)} টাইমার চালু করলাম"),
     (rf"{_DURATION} left", lambda m: f"আর {_duration(m[1])} বাকি"),
     (rf"Your {_DURATION} timer is done", lambda m: f"আপনার {_duration(m[1], of=True)} টাইমার শেষ হয়েছে"),
+]
+
+# replies that repeat the user's own words, which are kept as they are whatever they look like
+_REPEATED = [
+    (r"Noted: (.*)", lambda m: f"লিখে রাখলাম: {m[1]}"),
+    (rf"I'll remind you ({_WHEN}): (.*)", lambda m: f"{_when(m[1])} মনে করিয়ে দেব: {m[2]}"),
+    (r"Reminder: (.*)", lambda m: f"রিমাইন্ডার: {m[1]}"),
+    (rf"Reminder for ({_WHEN}): (.*)", lambda m: f"{_when(m[1], of=True)} রিমাইন্ডার: {m[2]}"),
+    (rf"Your reminders: ({_WHEN}: .*)", lambda m: _listed(m[1])),
+    (rf"Cancelled the reminder for ({_WHEN}): (.*)",
+     lambda m: f"{_when(m[1], of=True)} রিমাইন্ডার বাতিল করেছি: {m[2]}"),
+    (r"Starting (.*)", lambda m: f"{m[1]} শুরু করছি"),
+    (r"I skipped “(.*)”", lambda m: f"“{m[1]}” বাদ দিয়েছি"),
+    (r"(\d+) more reminders are on the screen", lambda m: f"আরও {_digits(m[1])}টি রিমাইন্ডার স্ক্রিনে আছে"),
 ]
 
 # English, with (.+) for a name, and the Bangla with {} in its place; the first that fits is used
@@ -140,6 +230,37 @@ _FIXED = {  # these look like one of the above with a name
     "All timers are cancelled": "সব টাইমার বাতিল করেছি",
     "This computer has no battery": "এই কম্পিউটারে কোনো ব্যাটারি নেই",
     "I couldn't read the battery": "ব্যাটারির খবর জানতে পারিনি",
+    "Notes and reminders is turned off": "নোট আর রিমাইন্ডারের সুবিধা বন্ধ করা আছে",
+    "Go ahead": "বলুন",
+    "OK, no note": "ঠিক আছে, নোট রাখছি না",
+    "I didn't hear a note": "কোনো নোট শুনতে পাইনি",
+    "I couldn't save the note": "নোট সেভ করতে পারিনি",
+    "Your notes file leads out of your home folder, so I left it alone":
+        "আপনার নোটের ফাইলটি হোম ফোল্ডারের বাইরে নিয়ে যায়, তাই সেটিতে হাত দিইনি",
+    "There are no notes yet": "এখনো কোনো নোট নেই",
+    "Opening your notes": "আপনার নোট খুলছি",
+    "I couldn't open your notes": "আপনার নোট খুলতে পারিনি",
+    # the commands are spoken in English, so the examples stay English
+    "When should I remind you? Say at 5 PM, or in 20 minutes":
+        "কখন মনে করিয়ে দেব? বলুন “at 5 PM” বা “in 20 minutes”",
+    "What should I remind you about?": "কী মনে করিয়ে দেব?",
+    "What should I remind you about, and when?": "কী মনে করিয়ে দেব, আর কখন?",
+    "That time has already passed": "সেই সময়টা পার হয়ে গেছে",
+    "A reminder can be at most a year ahead": "রিমাইন্ডার সবচেয়ে বেশি এক বছর পরের হতে পারে",
+    "A reminder can be at most 200 characters": "রিমাইন্ডার সবচেয়ে বেশি ২০০ অক্ষরের হতে পারে",
+    "There are already 100 reminders": "এর মধ্যেই ১০০টি রিমাইন্ডার আছে",
+    "There are no reminders": "কোনো রিমাইন্ডার নেই",
+    "I couldn't save the reminder": "রিমাইন্ডার সেভ করতে পারিনি",
+    "I couldn't cancel the reminder": "রিমাইন্ডার বাতিল করতে পারিনি",
+    "I couldn't read your reminders": "আপনার রিমাইন্ডারগুলো পড়তে পারিনি",
+    "I can't repeat a reminder yet": "বারবার মনে করিয়ে দিতে এখনো পারি না",
+    "Your reminders file was damaged, so I set it aside":
+        "আপনার রিমাইন্ডারের ফাইলটি নষ্ট হয়ে গিয়েছিল, তাই সরিয়ে রেখেছি",
+    "The reminder is cancelled": "রিমাইন্ডার বাতিল করেছি",
+    "All reminders are cancelled": "সব রিমাইন্ডার বাতিল করেছি",
+    "You can't divide by zero": "শূন্য দিয়ে ভাগ করা যায় না",
+    "You can't take the square root of a negative number": "ঋণাত্মক সংখ্যার বর্গমূল করা যায় না",
+    "That number is too big": "সংখ্যাটা অনেক বড়",
 }
 TEST_SENTENCES = {"en": "Hello, this is how I will sound.", "bn": "হ্যালো, আমার কণ্ঠ এমন শোনাবে।"}
 
@@ -150,9 +271,14 @@ def in_language(language: str, message: str) -> str:
         return message
     if message in _FIXED:
         return _FIXED[message]
+    for english, say in _REPEATED:
+        if match := re.fullmatch(english, message, re.DOTALL):
+            return say(match)
     for english, say in _WORKED_OUT:
         if match := re.fullmatch(english, message):
             return say(match)
+    if said := _sum(message):
+        return said
     for english, bangla in _BANGLA:
         if match := re.fullmatch(english, message, re.DOTALL):
             name = match[1] if match.re.groups else ""
