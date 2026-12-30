@@ -33,10 +33,19 @@ def fetcher(contents=None):
     return calls, fetch
 
 
-def test_catalogue_has_four_male_and_three_female_voices():
+def test_catalogue_has_five_english_and_four_bangla_voices_in_order():
+    assert [voice.key for voice in VOICES] == [
+        "joe", "john", "norman", "kristin", "cori", "bangla1", "bangla2", "bangla3", "bangla4",
+    ]
     labels = [voice.label for voice in VOICES if voice.language == "en"]
-    assert sum("(male" in label for label in labels) == 4
-    assert sum("(female" in label for label in labels) == 3
+    assert sum("(male" in label for label in labels) == 3
+    assert sum("(female" in label for label in labels) == 2
+
+
+def test_removed_voices_are_gone_and_fall_back_to_john():
+    keys = {voice.key for voice in VOICES}
+    assert "linda" not in keys and "bryce" not in keys
+    assert get_voice("linda").key == "john" == get_voice("bryce").key
     assert len({voice.key for voice in VOICES}) == len(VOICES)
     assert get_voice(DEFAULT_VOICE).key == "john" == get_voice("nobody").key
     for voice in VOICES:

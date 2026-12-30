@@ -113,7 +113,7 @@ If SARAH keeps hearing one phrase wrongly, add it under **Corrections** in SARAH
 
 ## Voices
 
-Spoken replies use [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0-or-later) with seven voices from `rhasspy/piper-voices`: Joe, John, Norman, Bryce, Kristin and Linda are public domain or CC0. **Cori** is Cori Samuel's LibriVox recordings, from NVIDIA's Hi-Fi TTS dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Spoken replies use [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0-or-later) with five voices from `rhasspy/piper-voices`: Joe, John, Norman and Kristin are public domain or CC0. **Cori** is Cori Samuel's LibriVox recordings, from NVIDIA's Hi-Fi TTS dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 There are also four **Bangla** voices (three male, one female). With one of them chosen, SARAH's replies and popups are in Bangla; commands are still spoken in English, and app names are said as they are written. They come from one Piper model trained on [Google's Bengali recordings](https://www.openslr.org/37/), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and on [CMU INDIC](http://festvox.org/cmu_indic/index.html). After upgrading, run `python -m sarah setup` once to download them (77 MB).
 
@@ -123,7 +123,7 @@ Linux with GNOME on Wayland (Ubuntu 24.04 family), Python 3.12, a microphone. No
 
 ## Install from source
 
-You need Linux with GNOME and Python 3.12 (an Ubuntu 24.04-based desktop), a microphone, about 1.3 GB of disk, and internet while installing.
+You need Linux with GNOME and Python 3.12 (an Ubuntu 24.04-based desktop), a microphone, about 1.2 GB of disk, and internet while installing.
 
 ```bash
 sudo apt install git python3-venv python3-gi libportaudio2 espeak-ng speech-dispatcher libnotify-bin libglib2.0-bin libgtk-3-bin gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
@@ -225,6 +225,6 @@ It builds on other people's work, each under its own licence:
 | [openWakeWord](https://github.com/dscripka/openWakeWord) | wake word | code Apache-2.0; pre-trained models CC BY-NC-SA 4.0 |
 | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and Whisper | speech to text | MIT |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | telling speech from silence | MIT |
-| Piper voices | the seven voices | see [Voices](#voices) |
+| Piper voices | the five voices | see [Voices](#voices) |
 
 **Non-commercial limit:** `sarah setup` downloads openWakeWord's pre-trained model files, which its authors license for non-commercial use only. They are not stored in this repository. The `.deb` built here includes three of them, so do not sell or commercially distribute it.

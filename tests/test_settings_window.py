@@ -205,10 +205,19 @@ def test_damaged_file_disables_controls_and_offers_reset(tmp_path):
     assert window.voice.is_sensitive() and not window.banner.get_revealed()
 
 
-def test_test_button_speaks_with_the_chosen_voice(tmp_path):
+def test_removed_voice_in_the_file_shows_john_and_is_not_rewritten(tmp_path):
     rig = Rig(tmp_path, 'voice_name = "linda"\n')
+    window = rig.window
+    assert VOICES[window.voice.get_selected()].key == "john"
+    assert not window.banner.get_revealed()
+    rig.wait()
+    assert (tmp_path / "user.toml").read_text() == 'voice_name = "linda"\n'
+
+
+def test_test_button_speaks_with_the_chosen_voice(tmp_path):
+    rig = Rig(tmp_path, 'voice_name = "kristin"\n')
     rig.window.test_voice()
-    assert Speaker.spoken == [("linda", "Hello, this is how I will sound.")]
+    assert Speaker.spoken == [("kristin", "Hello, this is how I will sound.")]
     rig.window.voice.set_selected([v.key for v in VOICES].index("bangla1"))
     rig.window.test_voice()
     assert Speaker.spoken.pop() == ("bangla1", "হ্যালো, আমার কণ্ঠ এমন শোনাবে।")

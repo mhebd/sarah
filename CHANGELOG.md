@@ -14,7 +14,8 @@
 - A task can be switched off; "Sarah, open SARAH Settings" opens the settings window.
 - `install-service` also adds "SARAH Settings" to the app menu.
 - Voice training is saved only after it finishes; a stopped retrain keeps the old one.
-- Replies use one of seven natural voices (default: John).
+- Replies use one of five natural voices (default: John).
+- Linda and Bryce are gone; whoever had chosen one of them now hears John.
 - A "SARAH Settings" window: listening, start at login, voice, sensitivity, retraining, tasks and nicknames.
 - A tray icon while SARAH listens, and a setting to hide the desktop's microphone icon.
 - The popup shown when an app opens can be switched off.
