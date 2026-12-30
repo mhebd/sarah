@@ -100,16 +100,20 @@ _IN_THE_TEXT = set(
 _ANY_WEEKDAY = "|".join(_WEEKDAYS)
 _MONTH = "|".join(month.lower() for month in MONTHS)
 _NTH = r"(?: (?:st|nd|rd|th))?"
+_MONTH_DAY = rf"(?:\d+{_NTH} (?:of )?(?:{_MONTH})|(?:{_MONTH}) \d+{_NTH}|\d+ / \d+)"
+# a day of the month by itself, but not "on the 2nd floor"
+_DAY_ALONE = r"\d+ (?:st|nd|rd|th)(?= (?:to|that|about|and|at|,|of (?:next|this|the) month)(?: |$)|$)"
 # a day that cannot be read, beside the time: taking the time alone would pick the wrong day
 _OTHER_DAY = (
-    rf"(?:(?:on|next|this) weekend|next (?:week|month|year)"
-    rf"|on (?:the )?(?:\d+{_NTH} (?:of )?(?:{_MONTH})|(?:{_MONTH}) \d+{_NTH})"
+    rf"(?:(?:on the|over the|on|next|this) weekend|next (?:week|month|year)"
+    rf"|on (?:the )?{_MONTH_DAY}"
     rf"|(?:{_ANY_WEEKDAY}) (?:the )?\d+{_NTH} (?:of )?(?:{_MONTH})"
-    # a day of the month by itself, but not "on the 2nd floor"
-    r"|on the \d+ (?:st|nd|rd|th)(?= (?:to|that|about|and|,)(?: |$)|$))"
+    rf"|on (?:the )?{_DAY_ALONE})"
 )
 _OTHER_DAY_BEFORE = re.compile(rf"(?:^| ){_OTHER_DAY}$")
 _OTHER_DAY_AFTER = re.compile(rf"{_OTHER_DAY}(?: |$)")
+# where the text would begin it can only be saying when, so "on" may be left out
+_OTHER_DAY_FIRST = re.compile(rf"(?:{_OTHER_DAY}|(?:the )?(?:{_MONTH_DAY}|{_DAY_ALONE})|in (?:{_MONTH}))(?: |$)")
 _DATE = re.compile(rf"(?:the )?\d+{_NTH} (?:of )?(?:{_MONTH})(?: |$)")  # as in "Friday 5 January"
 _NOT_A_NOUN = "".join(rf"(?<!\b{word} )" for word in "the a an my our your his her their".split())
 _REPEAT = (
@@ -299,6 +303,9 @@ def _split(words: list[str]) -> tuple[_When | None, int, int]:
     elif last := _last_when(words, 0):
         when, end = last
     else:
+        return None, start, end
+    text = " ".join(words[start:end]).lstrip(" ".join(_PUNCTUATION))
+    if _OTHER_DAY_FIRST.match(text):
         return None, start, end
     if end < len(words) and when.time and _OTHER_DAY_BEFORE.search(" ".join(words[:end])):
         return None, start, end

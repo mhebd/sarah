@@ -220,6 +220,30 @@ def test_what_is_no_reminder(said):
         ("remind me to call on the 5th at 5", NO_TIME),
         ("remind me at 5 on the 5th to call", NO_TIME),
         ("remind me to call on 5 January at 5", NO_TIME),
+        # a date before the text: taking the time alone would set it for today
+        ("remind me on 5 January to call Rahim at 5", NO_TIME),
+        ("remind me on January 5 to call Rahim at 5", NO_TIME),
+        ("remind me 5 January to call Rahim at 5", NO_TIME),
+        ("remind me January 5th to call Rahim at 5", NO_TIME),
+        ("remind me on 5th January 2027 to call at 5", NO_TIME),
+        ("remind me next week to call Rahim at 5", NO_TIME),
+        ("remind me next week to call at 5 PM", NO_TIME),
+        ("remind me next month to pay rent at 10", NO_TIME),
+        ("remind me next year to renew at 9", NO_TIME),
+        ("remind me this weekend to call mum at 5", NO_TIME),
+        ("remind me on the weekend to call mum at 5", NO_TIME),
+        ("remind me on the 15th to pay rent at 10", NO_TIME),
+        ("remind me on 15th to pay rent at 10", NO_TIME),
+        ("remind me the 15th to pay rent at 10", NO_TIME),
+        ("remind me on the 15th of next month to pay at 5", NO_TIME),
+        ("remind me on 5/1 to call Rahim at 5", NO_TIME),
+        ("remind me in January to renew at 5", NO_TIME),
+        ("remind me at 3 on 15th to pay rent", NO_TIME),
+        ("remind me at 3 on 5/1 to pay rent", NO_TIME),
+        ("remind me at 3 on the weekend to call", NO_TIME),
+        ("remind me to call Rahim on 5th at 5", NO_TIME),
+        ("remind me to call Rahim on 5/1 at 5", NO_TIME),
+        ("remind me to call Rahim on the weekend at 5", NO_TIME),
         ("remind me at 5", NO_TEXT),
         ("remind me at 5 to.", NO_TEXT),
         ("remind me in 20 minutes", NO_TEXT),
@@ -281,6 +305,23 @@ def test_a_reminder_that_would_repeat_is_refused(said):
 )
 def test_a_2_joined_to_the_time_by_a_hyphen_is_to(said, text):
     assert read_reminder(said, NOW).text == text
+
+
+@pytest.mark.parametrize(
+    "said, due, text",
+    [
+        ("remind me on Friday to call Rahim at 5", at(1, 17, month=1, year=2027), "call Rahim"),
+        # not dates: a floor, a count, and what comes after "to"
+        ("remind me to check the 2nd floor at 5", at(30, 17), "check the 2nd floor"),
+        ("remind me at 5 on the 2nd floor", at(30, 17), "on the 2nd floor"),
+        ("remind me at 5 to plan the weekend", at(30, 17), "plan the weekend"),
+        ("remind me at 5 to send the May 5 invoice", at(30, 17), "send the May 5 invoice"),
+        ("remind me at 5 to call Rahim on 5 January", at(30, 17), "call Rahim on 5 January"),
+        ("remind me to add 1/2 cup of milk at 5", at(30, 17), "add 1/2 cup of milk"),
+    ],
+)
+def test_words_like_a_date_that_belong_to_the_text(said, due, text):
+    assert read_reminder(said, NOW) == Reminder(due, text)
 
 
 def test_two_hundred_characters_are_taken():
