@@ -25,3 +25,4 @@
 - SARAH Settings has the tray icon as its app icon.
 - Four Bangla voices; with one of them SARAH replies in Bangla (run `setup` once to download them).
 - Commands spoken with a Bangla accent are understood better, and "move to first workspace" moves the window in use.
+- SARAH Settings has switches for "Volume and media", "Screen and notifications" and "Time, battery and timers", and "Move windows" is now "Move and switch windows".

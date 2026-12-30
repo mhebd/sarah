@@ -13,10 +13,13 @@ class Task:
 
 
 OPEN_APPS = Task("open_apps", "Open apps", "Opening apps is turned off")
-MOVE_WINDOWS = Task("move_windows", "Move windows", "Moving windows is turned off")
+MOVE_WINDOWS = Task("move_windows", "Move and switch windows", "Moving windows is turned off")
 CLOSE_APPS = Task("close_apps", "Close apps", "Closing apps is turned off")
 WINDOW_SIZE = Task("window_size", "Minimize and maximize", "Minimizing and maximizing is turned off")
-TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE)
+SOUND = Task("sound", "Volume and media", "Volume and media is turned off")
+DESKTOP = Task("desktop", "Screen and notifications", "Screen and notifications is turned off")
+ANSWERS = Task("answers", "Time, battery and timers", "Time, battery and timers is turned off")
+TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, ANSWERS)
 
 
 def is_on(config: Config, task: Task) -> bool:

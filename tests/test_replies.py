@@ -1,8 +1,16 @@
+import ast
+import subprocess
+from datetime import datetime, timedelta
+from pathlib import Path
+
 import pytest
 
+import sarah
+from sarah import desktop, facts, media, sound
 from sarah.assistant import NO_EXTENSION
 from sarah.replies import in_language
 from sarah.tasks import TASKS
+from sarah.timers import Timers
 from sarah.windows import NO_DISPLAY, ONLY_PRIMARY
 
 
@@ -58,3 +66,164 @@ def test_every_fixed_reply_is_translated(fixed):
 
 def test_an_unknown_message_stays_as_it_is():
     assert in_language("bn", "Something new") == "Something new"
+
+
+def bangla_only(reply):
+    """A reply that holds no name is all Bangla: no English word or digit is left in it."""
+    said = in_language("bn", reply)
+    assert any("\u0980" <= char <= "\u09ff" for char in said), f"no Bangla for: {reply}"
+    assert not any(char.isascii() and char.isalnum() for char in said), f"English left in: {reply} -> {said}"
+
+
+@pytest.mark.parametrize(
+    "english,bangla",
+    [
+        ("Muted", "সাউন্ড মিউট করেছি"),
+        ("Unmuted", "সাউন্ড আবার চালু করেছি"),
+        ("Volume 50 percent", "ভলিউম ৫০ শতাংশ"),
+        ("Brightness 100 percent", "ব্রাইটনেস ১০০ শতাংশ"),
+        ("Next track", "পরেরটা চালাচ্ছি"),
+        ("Dark mode is on", "ডার্ক মোড চালু করেছি"),
+        ("Dark mode is off", "ডার্ক মোড বন্ধ করেছি"),
+        ("Do not disturb is on", "ডু নট ডিস্টার্ব চালু করেছি"),
+        ("Do not disturb is off", "ডু নট ডিস্টার্ব বন্ধ করেছি"),
+        ("It's 3:45 PM", "এখন বিকেল ৩টা ৪৫ মিনিট"),
+        ("It's 3:00 PM", "এখন বিকেল ৩টা"),
+        ("It's 12:00 AM", "এখন রাত ১২টা"),
+        ("It's 3:59 AM", "এখন রাত ৩টা ৫৯ মিনিট"),
+        ("It's 4:05 AM", "এখন ভোর ৪টা ৫ মিনিট"),
+        ("It's 6:00 AM", "এখন সকাল ৬টা"),
+        ("It's 11:30 AM", "এখন সকাল ১১টা ৩০ মিনিট"),
+        ("It's 12:10 PM", "এখন দুপুর ১২টা ১০ মিনিট"),
+        ("It's 2:59 PM", "এখন দুপুর ২টা ৫৯ মিনিট"),
+        ("It's 6:15 PM", "এখন সন্ধ্যা ৬টা ১৫ মিনিট"),
+        ("It's 8:00 PM", "এখন রাত ৮টা"),
+        ("It's Wednesday, 30 December", "আজ বুধবার, ৩০ ডিসেম্বর"),
+        ("It's Friday, 1 January", "আজ শুক্রবার, ১ জানুয়ারি"),
+        ("The battery is at 80 percent", "ব্যাটারিতে ৮০ শতাংশ চার্জ আছে"),
+        ("The battery is at 8 percent and charging", "ব্যাটারিতে ৮ শতাংশ চার্জ আছে, এখন চার্জ হচ্ছে"),
+        ("Timer set for 10 minutes", "১০ মিনিটের টাইমার চালু করলাম"),
+        ("Timer set for 1 hour", "১ ঘণ্টার টাইমার চালু করলাম"),
+        ("Timer set for 1 hour 30 minutes", "১ ঘণ্টা ৩০ মিনিটের টাইমার চালু করলাম"),
+        ("Timer set for 90 seconds", "৯০ সেকেন্ডের টাইমার চালু করলাম"),
+        ("2 hours 1 minute 5 seconds left", "আর ২ ঘণ্টা ১ মিনিট ৫ সেকেন্ড বাকি"),
+        ("Your 10 minute timer is done", "আপনার ১০ মিনিটের টাইমার শেষ হয়েছে"),
+        ("Your 1 hour 30 minute timer is done", "আপনার ১ ঘণ্টা ৩০ মিনিটের টাইমার শেষ হয়েছে"),
+        ("Making Terminal small", "Terminal ছোট করছি"),
+        ("Opening Downloads", "Downloads খুলছি"),
+        ("I couldn't open Downloads", "Downloads খুলতে পারিনি"),
+        ("I couldn't find downloads", "downloads খুঁজে পাইনি"),
+        ("Heard: Muted", "শুনেছি: Muted"),
+        ("Heard: it's 3:45 PM", "শুনেছি: it's 3:45 PM"),
+        ("Heard: 5 minutes left", "শুনেছি: 5 minutes left"),
+    ],
+)
+def test_bangla_for_everyday_commands(english, bangla):
+    assert in_language("bn", english) == bangla
+    assert in_language("en", english) == english
+
+
+def test_every_volume_and_player_reply_is_translated():
+    def wpctl(argv, **options):
+        return subprocess.CompletedProcess(argv, 0, "Volume: 0.50\n", "")
+
+    def broken(argv, **options):
+        raise OSError("no wpctl")
+
+    replies = [sound.change(option, run=wpctl).reply for option in ("up", "down", "mute", "unmute")]
+    replies += [sound.change("", amount, run=wpctl).reply for amount in range(0, 101)]
+    replies.append(sound.change("up", run=broken).reply)
+
+    def players(status, fails=()):
+        def call(name, path, interface, method, *args, **options):
+            if method == "ListNames":
+                return (["org.mpris.MediaPlayer2.one"],)
+            if method == "Get":
+                return (status,)
+            if method in fails:
+                raise OSError("stuck")
+            return ()
+
+        return call
+
+    for option in media.ACTIONS:
+        replies.append(media.control(option, players("Playing")).reply)
+    replies.append(media.control("play", players("Stopped")).reply)
+    replies.append(media.control("pause", players("Playing", fails=("Pause",))).reply)
+    for reply in replies:
+        bangla_only(reply)
+
+
+def test_every_screen_reply_is_translated():
+    class Settings:
+        def set_string(self, key, value):
+            return True
+
+        set_boolean = set_string
+
+    def screen(level):
+        def call(*args, **options):
+            return (level,)
+
+        return call
+
+    def broken(*args, **options):
+        raise OSError("no desktop")
+
+    replies = [desktop.brightness("up", call=screen(50)).reply, desktop.brightness("up", call=screen(-1)).reply]
+    replies += [desktop.brightness("", amount, call=screen(50)).reply for amount in range(0, 101)]
+    replies.append(desktop.brightness("down", call=broken).reply)
+    for change in (desktop.dark_mode, desktop.do_not_disturb):
+        replies += [change(on, settings=lambda *a: Settings()).reply for on in (True, False)]
+        replies.append(change(True, settings=lambda *a: None).reply)
+    for response in (0, 1, 2, None):
+        replies.append(desktop.screenshot(portal=lambda: response, call=broken).reply)
+    replies.append(desktop.screenshot(portal=lambda: 2, call=lambda *a, **k: ({"": ["no"]},)).reply)
+    replies += [desktop.lock(call=lambda *a, **k: ()).reply, desktop.lock(call=broken).reply]
+    for reply in replies:
+        bangla_only(reply)
+
+
+def test_every_time_date_and_battery_reply_is_translated():
+    for minute in range(24 * 60):
+        bangla_only(facts.time_now(lambda: datetime(2026, 12, 30, minute // 60, minute % 60)).reply)
+    for day in range(366):
+        bangla_only(facts.date_today(lambda: datetime(2028, 1, 1) + timedelta(days=day)).reply)
+
+    def battery(present=True, level=55.4, state=2):
+        return lambda *a, **k: ({"IsPresent": present, "Type": 2, "State": state, "Percentage": level},)
+
+    for call in (battery(), battery(state=1), battery(present=False), lambda *a, **k: ()):
+        bangla_only(facts.battery(call).reply)
+
+
+def test_every_timer_reply_is_translated(tmp_path):
+    now = [1000.0]
+    timers = Timers(tmp_path / "timers.json", lambda: now[0])
+    replies = [timers.cancel().reply, timers.left().reply, timers.start(0).reply]
+    for seconds in (1, 2, 59, 60, 61, 120, 3600, 3601, 3660, 3661, 7325, 86400):
+        replies.append(timers.start(seconds).reply)
+        replies.append(timers.left().reply)
+        replies.append(timers.cancel().reply)
+        timers.start(seconds)
+        now[0] += seconds
+        replies += timers.due()
+    timers.start(5), timers.start(6)
+    replies.append(timers.cancel().reply)
+    assert len(replies) > 50
+    for reply in replies:
+        bangla_only(reply)
+
+
+def test_every_reply_written_out_in_the_code_is_translated():
+    """A new fixed reply in any module needs its Bangla."""
+    found = []
+    for path in Path(sarah.__file__).parent.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Outcome" and len(node.args) == 2:
+                reply = node.args[1]
+                if isinstance(reply, ast.Constant):
+                    found.append(reply.value)
+    assert len(found) >= 12
+    for reply in found:
+        bangla_only(reply)
