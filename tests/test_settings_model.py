@@ -2,7 +2,8 @@ import numpy as np
 import pytest
 
 from sarah.apps import App
-from sarah.config import load_config
+from sarah.config import ConfigError, load_config
+from sarah.intent import Refused
 from sarah.settings_model import Debouncer, SettingsModel, offset_for, position_for
 from sarah.wake import Voiceprint
 
@@ -117,3 +118,68 @@ def test_debouncer_flush_runs_now_and_cancel_drops():
 
 def test_nickname_of_only_dropped_words_is_refused(tmp_path):
     assert not make(tmp_path).add_alias("please", "claude.desktop")
+
+
+def test_adding_and_removing_corrections(tmp_path):
+    model = make(tmp_path)
+    model.add_correction("Hey Sarah, Mix Song.", "Hey Sarah, next song")
+    model.add_correction("go to fars workspace", "go to first workspace")
+    assert saved(model).corrections == {"mix song": "next song", "go to fars workspace": "go to first workspace"}
+    model.add_correction("MIX SONG please", "previous song")  # taught again: replaced
+    assert model.corrections() == [
+        ("go to fars workspace", "go to first workspace", None), ("mix song", "previous song", None),
+    ]
+    model.remove_correction("mix song")
+    model.remove_correction("go to fars workspace")
+    assert saved(model).corrections == {}
+
+
+def test_teaching_replaces_however_the_old_one_was_written(tmp_path):
+    model = make(tmp_path, '[corrections]\n"Mix song." = "pause"\n')
+    model.add_correction("mix song", "next song")
+    assert saved(model).corrections == {"mix song": "next song"}
+
+
+@pytest.mark.parametrize(
+    "heard,understand,reason",
+    [
+        ("", "next song", "Type what SARAH hears"),
+        ("pause", "next song", "already understands"),
+        ("go to claude", "next song", "already understands"),  # an app
+        ("go to code", "next song", "already understands"),  # a nickname's app, by part of its name
+        ("mix song", "sing", "not a command"),
+        ("mix song", "close claude", "never close"),
+    ],
+)
+def test_a_refused_correction_is_not_saved(tmp_path, heard, understand, reason):
+    model = make(tmp_path)
+    assert reason in model.check_correction(heard, understand)
+    with pytest.raises(Refused, match=reason):
+        model.add_correction(heard, understand)
+    assert not model.user_path.exists()
+
+
+def test_a_correction_that_may_be_taught_has_nothing_against_it(tmp_path):
+    model = make(tmp_path)
+    assert model.check_correction("mix song", "next song") is None
+    assert not model.user_path.exists()
+
+
+def test_apps_are_listed_only_when_the_rule_needs_them(tmp_path):
+    model = make(tmp_path)
+    model._apps = lambda: (_ for _ in ()).throw(AssertionError("not needed"))
+    assert model.check_correction("mix song", "next song") is None
+
+
+def test_a_hand_written_entry_that_is_not_used_says_why(tmp_path):
+    model = make(tmp_path, '[corrections]\n"mix song" = "close claude"\n"pause" = "next song"\n')
+    listed = model.corrections()
+    assert [(heard, meant) for heard, meant, _ in listed] == [("mix song", "close claude"), ("pause", "next song")]
+    assert "never close" in listed[0][2] and "already understands" in listed[1][2]
+
+
+def test_corrections_and_a_damaged_file(tmp_path):
+    model = make(tmp_path, "voice = = 1\n")
+    with pytest.raises(ConfigError):
+        model.add_correction("mix song", "next song")
+    assert model.user_path.read_text() == "voice = = 1\n"

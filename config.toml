@@ -13,3 +13,7 @@ match_cutoff = 0.75          # how close a spoken app name must be
 # spoken name = desktop file name, for example:
 # "vs code" = "code.desktop"
 # "browser" = "google-chrome.desktop"
+
+[corrections]
+# what SARAH hears = what to understand, for example:
+# "mix song" = "next song"

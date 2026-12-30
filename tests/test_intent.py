@@ -1,6 +1,6 @@
 import pytest
 
-from sarah.intent import Parsed, has_wake_name, parse, is_settings_request
+from sarah.intent import Parsed, Refused, correction, has_wake_name, is_command, is_settings_request, parse, phrase
 
 
 @pytest.mark.parametrize(
@@ -541,3 +541,83 @@ def test_no_other_sound_alike_is_guessed(said):
 
 def test_only_a_folder_is_taken_for_downloads():
     assert parse("Sarah open down modes") == Parsed("open", "down modes")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Mix song.", "mix song please", "MIX SONG", "Hey Sarah, mix song.", "Sarah, please mix song for me",
+        "Sara can you mix song please", "so anyway, hey Sarah: mix, song!",
+    ],
+)
+def test_ways_of_saying_one_phrase(said):
+    assert phrase(said) == "mix song"
+    assert phrase(phrase(said)) == "mix song"
+
+
+@pytest.mark.parametrize("said", ["", "   ", "...", "Hey Sarah.", "hey", "please", "for me please", "Sarah, please"])
+def test_a_phrase_with_nothing_in_it(said):
+    assert phrase(said) == ""
+
+
+def test_the_phrase_is_what_follows_the_name_the_parser_takes():
+    assert phrase("Sarah open Sarah Settings") == "open sarah settings"
+    assert phrase("tell Sarah a joke") == "a joke"
+
+
+def apps(*names):
+    return lambda name: name in names
+
+
+@pytest.mark.parametrize(
+    "said,a_command",
+    [
+        ("next song", True), ("open photoshop", True), ("close chrome", True), ("switch to nothing", True),
+        ("go to chrome", True), ("go to sarah settings", True), ("go to fars workspace", False),
+        ("mix song", False), ("hey", False), ("", False),
+    ],
+)
+def test_what_counts_as_a_command(said, a_command):
+    assert is_command(parse(f"Sarah {said}"), apps("chrome")) is a_command
+
+
+@pytest.mark.parametrize(
+    "heard,understand,kept",
+    [
+        ("Hey Sarah, mix song.", "next song", ("mix song", "next song")),
+        ("MIX SONG please", "Hey Sarah, Next Song!", ("mix song", "next song")),
+        ("mix song", "Sarah, please open Claude for me", ("mix song", "open claude")),
+        ("mix song", "open Sarah settings", ("mix song", "open sarah settings")),
+        ("mix song", "hey sarah open Sarah Settings", ("mix song", "open sarah settings")),
+        ("go to fars workspace", "go to first workspace", ("go to fars workspace", "go to first workspace")),
+        ("mix song", "open photoshop", ("mix song", "open photoshop")),  # "couldn't find" says so when used
+    ],
+)
+def test_what_may_be_taught(heard, understand, kept):
+    said, meant, command = correction(heard, understand, apps("chrome"))
+    assert (said, meant) == kept
+    assert command == parse(f"Sarah {meant}")
+
+
+@pytest.mark.parametrize(
+    "heard,understand,reason",
+    [
+        ("", "next song", "Type what SARAH hears"),
+        ("Hey Sarah, please", "next song", "Type what SARAH hears"),
+        ("next song", "pause", "already understands"),
+        ("Hey Sarah, close Chrome", "pause", "already understands"),
+        ("go to chrome", "pause", "already understands"),
+        ("mix song", "", "Type the command"),
+        ("mix song", "Hey Sarah", "Type the command"),
+        ("mix song", "sing a song", "not a command"),
+        ("mix song", "mix song", "not a command"),
+        ("mix song", "go to mars", "not a command"),
+        ("mix song", "close chrome", "never close"),
+        ("mix song", "quit chrome", "never close"),
+        ("mix song", "close all chrome windows", "never close"),
+        ("mix song", "Sarah close this window", "never close"),
+    ],
+)
+def test_what_may_not_be_taught(heard, understand, reason):
+    with pytest.raises(Refused, match=reason):
+        correction(heard, understand, apps("chrome"))

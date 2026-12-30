@@ -1,6 +1,7 @@
 """Turn transcribed speech into a command."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -331,16 +332,68 @@ def _is_command(words: list[str]) -> bool:
     return _verb(rest.partition(" ")[0]) in ALL_VERBS or _command(rest).kind != "other"
 
 
-def parse(text: str) -> Parsed:
-    words = _words(text)
+def _after_name(words: list[str]) -> list[str]:
     heard_name = [i for i, word in enumerate(words) if word in WAKE_NAMES]
-    if heard_name:
-        # the last name that a command follows: "Sarah open Sarah Settings" has two
-        start = next((i for i in reversed(heard_name) if _is_command(words[i + 1 :])), heard_name[-1])
-        words = words[start + 1 :]
+    if not heard_name:
+        return words
+    # the last name that a command follows: "Sarah open Sarah Settings" has two
+    start = next((i for i in reversed(heard_name) if _is_command(words[i + 1 :])), heard_name[-1])
+    return words[start + 1 :]
+
+
+def _asked(words: list[str]) -> Parsed:
+    """What the words after the name ask for."""
     rest = _request(words)
     if rest in ("", "hey"):
         return Parsed("only_wake")
     return _command(rest)
 
 
+def parse(text: str) -> Parsed:
+    return _asked(_after_name(_words(text)))
+
+
+def _plain(words: list[str]) -> str:
+    """One way of writing a phrase: "please", "can you" and the like are left out."""
+    said = re.sub(r"(?:(?:^| )(?:please|for me))+$", "", _request(words))
+    return "" if said == "hey" else said
+
+
+def phrase(text: str) -> str:
+    """What was heard after the name, as corrections compare it."""
+    return _plain(_after_name(_words(text)))
+
+
+class Refused(ValueError):
+    """Why a correction may not be taught. The message is for SARAH Settings."""
+
+
+def is_command(command: Parsed, is_app: Callable[[str], bool]) -> bool:
+    """Whether SARAH does anything about it. "Go to" something that is no app is talk."""
+    if command.kind == "switch" and command.option == "go":
+        return is_settings_request(command.name) or is_app(command.name)
+    return command.kind not in ("other", "only_wake")
+
+
+def correction(heard: str, understand: str, is_app: Callable[[str], bool]) -> tuple[str, str, Parsed]:
+    """The rule for what may be taught, checked when saving and again when used.
+
+    The phrase to watch for, the words to understand instead and their command, or `Refused`.
+    """
+    said = phrase(heard)
+    if not said:
+        raise Refused("Type what SARAH hears.")
+    if is_command(_asked(said.split()), is_app):
+        raise Refused("SARAH already understands that.")
+    words = _words(understand)
+    # only a name in front is dropped: "open Sarah settings" keeps the one inside
+    named = 2 if words[:1] == ["hey"] and words[1:] and words[1] in WAKE_NAMES else 1 if words[:1] and words[0] in WAKE_NAMES else 0
+    meant = _plain(words[named:])
+    if not meant:
+        raise Refused("Type the command to understand, such as “next song”.")
+    command = _asked(meant.split())
+    if not is_command(command, is_app):
+        raise Refused(f"“{meant}” is not a command. Type one as you would say it, such as “next song”.")
+    if command.kind == "close":
+        raise Refused("A correction can never close an app, as a misheard close can lose work.")
+    return said, meant, command

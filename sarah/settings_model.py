@@ -3,9 +3,9 @@
 import os
 from pathlib import Path
 
-from sarah.apps import App, list_apps
+from sarah.apps import App, list_apps, match_app
 from sarah.config import Config, ConfigError, load_config, save_settings
-from sarah.intent import clean_name
+from sarah.intent import Refused, clean_name, correction, phrase
 from sarah.wake import Voiceprint, VoiceprintError
 
 LESS, MORE = 0.03, -0.05  # threshold_offset at the two ends of the sensitivity slider
@@ -58,6 +58,41 @@ class SettingsModel:
         aliases = dict(self._current().aliases)
         aliases.pop(spoken, None)
         self.set("aliases", aliases)
+
+    def _correction(self, heard: str, understand: str) -> tuple[str, str]:
+        """What would be saved, or `Refused` with the reason."""
+        config = self._current()
+
+        def is_app(name: str) -> bool:
+            return match_app(name, self._apps(), config.aliases, config.match_cutoff, exact=True) is not None
+
+        said, meant, _ = correction(heard, understand, is_app)
+        return said, meant
+
+    def check_correction(self, heard: str, understand: str) -> str | None:
+        """Why this may not be taught, or None."""
+        try:
+            self._correction(heard, understand)
+        except Refused as refused:
+            return str(refused)
+        return None
+
+    def add_correction(self, heard: str, understand: str) -> None:
+        said, meant = self._correction(heard, understand)
+        kept = {old: to for old, to in self._current().corrections.items() if phrase(old) != said}
+        self.set("corrections", {**kept, said: meant})
+
+    def remove_correction(self, heard: str) -> None:
+        corrections = dict(self._current().corrections)
+        corrections.pop(heard, None)
+        self.set("corrections", corrections)
+
+    def corrections(self) -> list[tuple[str, str, str | None]]:
+        """(what is heard, what is understood, why it is not used or None)."""
+        return [
+            (heard, meant, self.check_correction(heard, meant))
+            for heard, meant in sorted(self._current().corrections.items())
+        ]
 
     def app_choices(self) -> list[App]:
         return sorted(self._apps(), key=lambda app: app.name.casefold())

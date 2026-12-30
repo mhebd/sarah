@@ -16,7 +16,8 @@ SARAH keeps the microphone open. These rules limit what that can do. They apply 
 | Screenshots | Only when asked for, through the desktop's screenshot portal, which saves the picture in Pictures. SARAH never reads it, and her extension cannot take one. The portal's permission is not SARAH's alone: see [Screenshot permission](#screenshot-permission). |
 | Timers | End times and lengths, in `$XDG_RUNTIME_DIR/sarah-timers.json`, readable by you only (mode 0600). Gone when you log out. |
 | Voiceprint | Numbers derived from your voice, in `~/.config/sarah/voiceprint.npz`, readable by you only (mode 0600). Delete the file to remove it. |
-| Heard text | Shown in popups. Not written to logs. |
+| Heard text | Shown in popups. Not written to logs. A correction you save keeps the misheard phrase in `~/.config/sarah/config.toml`, by your choice. |
+| Corrections | Used only when what was heard is no command, so one never changes a command that works. One can never close or quit anything; this is checked when saved and again when used, as the file can be edited by hand. |
 | Privileges | Runs as your user, as a systemd user service. Never as root. |
 | Dependencies | Versions pinned in the requirements file. |
 | Listening sign | SARAH's tray icon shows while she listens. The desktop's microphone icon shows too, unless you switch on "Hide the microphone icon". |

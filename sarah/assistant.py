@@ -9,7 +9,17 @@ import numpy as np
 from sarah.apps import SETTINGS_APP
 from sarah.audio import FRAME, SAMPLE_RATE, RingBuffer
 from sarah.folders import Folder, is_folder_name
-from sarah.intent import THIS_WINDOW, clean_name, has_wake_name, is_settings_request, parse
+from sarah.intent import (
+    THIS_WINDOW,
+    Refused,
+    clean_name,
+    correction,
+    has_wake_name,
+    is_command,
+    is_settings_request,
+    parse,
+    phrase,
+)
 from sarah.outcome import Outcome
 from sarah.tasks import ANSWERS, CLOSE_APPS, DESKTOP, MOVE_WINDOWS, OPEN_APPS, SOUND, WINDOW_SIZE, is_on
 from sarah.timers import Timers
@@ -152,6 +162,9 @@ class Assistant:
             self._finish()
             return
 
+        if not is_command(command, self._is_app):
+            command = self._corrected(text) or command
+
         if command.kind == "open" and is_settings_request(command.name):
             # before the task switches, so there is always a way back to them by voice
             if self._open_settings():
@@ -165,7 +178,7 @@ class Assistant:
             self._feedback.say(OPEN_APPS.off_reply)
         elif command.kind == "open":
             self._open(command)
-        elif command.kind in WINDOW_COMMANDS and not self._means_no_app(command):
+        elif command.kind in WINDOW_COMMANDS and is_command(command, self._is_app):
             self._on_window(command)
         elif command.kind == "desktop":
             self._on_desk(command, WINDOW_SIZE, "Showing the desktop", lambda: self._windows.show_desktop())
@@ -175,9 +188,27 @@ class Assistant:
             self._system(command)
         else:
             self._report("not a command")
-            self._feedback.notify(f"Heard: {text}")
+            self._feedback.notify(f"Heard: {text}", teach=text)
         self._flush()  # drop what the microphone picked up while replying
         self._finish()
+
+    def _is_app(self, name: str) -> bool:
+        """Whether this is an app's name or part of it, as "go to" needs."""
+        return self._find_app(name, True) is not None
+
+    def _corrected(self, text: str):
+        """The command the user taught for this, or None. It is not looked up again."""
+        said, found = phrase(text), None
+        for heard, understand in self._config.corrections.items():
+            if phrase(heard) != said:
+                continue
+            try:
+                found = correction(heard, understand, self._is_app)[2]
+            except Refused:  # the file can be edited by hand
+                pass
+        if found:
+            self._report("using a correction")
+        return found
 
     def _find(self, name: str, exact: bool = False):
         app = self._find_app(name, exact)
@@ -255,13 +286,6 @@ class Assistant:
             self._report(f"could not open {folder.name}")
             self._feedback.say(f"I couldn't open {folder.name}")
         return None
-
-    def _means_no_app(self, command) -> bool:
-        """"go to" something that is no app is talk, not a command."""
-        return (
-            command.kind == "switch" and command.option == "go"
-            and not is_settings_request(command.name) and self._find_app(command.name, True) is None
-        )
 
     def _allowed(self, task) -> bool:
         if is_on(self._config, task):

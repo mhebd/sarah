@@ -28,6 +28,7 @@ class Rig:
         self.heard, self.launched, self.said, self.popups, self.events = [], [], [], [], []
         self.flushes = self.resets = 0
         self.opened = []  # replies that say an app is opening
+        self.teachable = []  # what the popups with a Teach button would teach
         self.chimes = 0
         rig = self
 
@@ -45,9 +46,11 @@ class Rig:
                 rig.said.append(message)
 
             @staticmethod
-            def notify(message):
+            def notify(message, teach=None):
                 translated(message)
                 rig.popups.append(message)
+                if teach is not None:
+                    rig.teachable.append(teach)
 
             @staticmethod
             def opened(message):
@@ -712,3 +715,105 @@ def test_a_timer_is_announced_even_with_the_switch_off(tmp_path):
 def test_reports_nothing_that_was_heard_in_the_new_commands():
     rig = command(["Sarah go to the secretplace"], windows=Windows())
     assert "secretplace" not in " ".join(rig.events)
+
+
+def taught(said, corrections=None, **options):
+    config = Config(corrections=corrections or {"mix song": "next song"}, **options.pop("settings", {}))
+    return command([said], config=config, **options)
+
+
+@pytest.mark.parametrize(
+    "said", ["Hey Sarah, mix song.", "Sarah mix song please", "so, Sarah: MIX SONG", "Sarah can you mix song for me"],
+)
+def test_a_correction_is_carried_out(said):
+    fakes = Fakes()
+    rig = taught(said, actions=fakes.actions)
+    assert fakes.calls == [("media", "next")] and rig.popups == [] and rig.teachable == []
+
+
+@pytest.mark.parametrize("corrections", [
+    {"Hey Sarah, Mix Song!": "Sarah, next song please"},  # as a hand might write it
+    {"MIX SONG": "pause", "mix song": "next song"},  # the later of two ways of writing one phrase
+    {"mix song": "next song", "Mix song.": "close Claude"},  # one that may not be used hides no other
+])
+def test_a_hand_written_correction_is_compared_as_speech_is(corrections):
+    fakes = Fakes()
+    taught("Sarah mix song", corrections, actions=fakes.actions)
+    assert fakes.calls == [("media", "next")]
+
+
+@pytest.mark.parametrize("said,popups", [
+    ("Sarah mix songs", ["Heard: Sarah mix songs"]),
+    ("Sarah mix song now", ["Heard: Sarah mix song now"]),  # the whole phrase must match
+    ("mix song", []),  # without the name nothing is corrected
+])
+def test_only_the_whole_phrase_after_the_name_is_corrected(said, popups):
+    fakes = Fakes()
+    rig = taught(said, actions=fakes.actions)
+    assert fakes.calls == [] and rig.popups == popups
+
+
+def test_a_correction_never_changes_a_command_that_works():
+    fakes = Fakes()
+    taught("Sarah pause", {"pause": "next song"}, actions=fakes.actions)
+    assert fakes.calls == [("media", "pause")]
+
+
+@pytest.mark.parametrize("corrections", [
+    {"mix song": "close Claude"}, {"mix song": "quit Claude"}, {"mix song": "close all Claude windows"},
+    {"mix song": "sing"}, {"mix song": ""}, {"mix song": "Hey Sarah"}, {"": "next song"},
+    {"mix song": "mix song"}, {"mix song": "song mix", "song mix": "mix song"},
+    {"mix song": "song mix", "song mix": "next song"},  # applied once only
+])
+def test_a_correction_that_may_not_be_used_is_ignored(corrections):
+    fakes, windows = Fakes(), Windows()
+    rig = taught("Sarah mix song", corrections, actions=fakes.actions, windows=windows)
+    assert fakes.calls == [] and windows.calls == [] and rig.launched == []
+    assert rig.popups == ["Heard: Sarah mix song"] and rig.teachable == ["Sarah mix song"]
+
+
+def test_an_empty_correction_does_not_answer_the_name_alone():
+    fakes = Fakes()
+    rig = Rig(["Hey Sarah", "Hey Sarah"], config=Config(corrections={"": "mute", "hey": "mute"}), actions=fakes.actions)
+    rig.feed(WAKE, *[TALK] * 5, *[QUIET] * 10)
+    assert rig.assistant.state == "capturing" and fakes.calls == [] and rig.popups == []
+
+
+def test_a_corrected_command_has_its_switch():
+    fakes = Fakes()
+    rig = taught("Sarah mix song", actions=fakes.actions, settings={"tasks": {"sound": False}})
+    assert fakes.calls == [] and rig.said == ["Volume and media is turned off"]
+
+
+@pytest.mark.parametrize("meant,said,launched", [
+    ("open claude", ["Opening Claude"], [CLAUDE]),
+    ("open photoshop", ["I couldn't find photoshop"], []),
+])
+def test_a_correction_to_open_an_app(meant, said, launched):
+    rig = taught("Sarah opn clod", {"opn clod": meant})
+    assert rig.said == said and rig.launched == launched
+
+
+def test_a_correction_to_the_settings_window():
+    opened = []
+    taught("Sarah show choices", {"show choices": "open Sarah settings"}, open_settings=lambda: opened.append(1) or True)
+    assert opened == [1]
+
+
+def test_go_to_something_that_is_no_app_can_be_corrected():
+    windows = Windows()
+    rig = taught("Sarah go to fars workspace", {"go to fars workspace": "go to first workspace"}, windows=windows)
+    assert windows.calls == [("workspace", 1, 0)] and rig.popups == []
+    ignored = taught("Sarah go to the kitchen", {"go to the kitchen": "go to bed room"}, windows=Windows())
+    assert ignored.popups == ["Heard: Sarah go to the kitchen"]
+
+
+def test_using_a_correction_reports_nothing_that_was_heard():
+    rig = taught("Sarah mix song", actions=Fakes().actions)
+    assert "mix" not in " ".join(rig.events) and "using a correction" in rig.events
+
+
+def test_what_was_heard_can_be_taught_from_its_popup_but_ignored_speech_cannot():
+    assert command(["Sarah mix song"]).teachable == ["Sarah mix song"]
+    ignored = command(["mix song"], explain=True)
+    assert ignored.popups and ignored.teachable == []

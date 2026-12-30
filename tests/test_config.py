@@ -102,3 +102,21 @@ def test_mic_icon_is_not_hidden_unless_asked(tmp_path):
 
 def test_opening_popup_is_on_unless_switched_off(tmp_path):
     assert load_config(tmp_path / "none.toml").popup_on_open is True
+
+
+def test_corrections_are_kept_as_nicknames_are(tmp_path):
+    assert load_config(write(tmp_path, "voice = false\n")).corrections == {}  # an older file
+    path = tmp_path / "sub" / "config.toml"
+    corrections = {"mix song": "next song", 'say "a" \\ b': "open a & <b>"}
+    save_settings(path, {"corrections": corrections})
+    assert load_config(tmp_path / "none.toml", path).corrections == corrections
+    save_settings(path, {"corrections": {}})
+    defaults = write(tmp_path, '[corrections]\n"a b" = "pause"\n')
+    assert load_config(defaults).corrections == {"a b": "pause"}
+    assert load_config(defaults, path).corrections == {}  # the user's table replaces the whole
+
+
+@pytest.mark.parametrize("text", ["corrections = 3\n", "[corrections]\nmix = 1\n"])
+def test_corrections_are_type_checked(tmp_path, text):
+    with pytest.raises(ConfigError):
+        load_config(write(tmp_path, text))

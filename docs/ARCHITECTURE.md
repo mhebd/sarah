@@ -34,7 +34,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/wake.py` | wake detector behind one interface | openWakeWord speech embeddings |
 | `sarah/enroll.py` | live training, writes the voiceprint | audio, wake |
 | `sarah/stt.py` | command audio to text | faster-whisper |
-| `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount | none |
+| `sarah/intent.py` | text to a command: its kind, and a name, workspace, display, option or amount; and the rule for corrections | none |
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup, speech and the timer sound | `notify-send`, `spd-say`, `canberra-gtk-play` |
 | `sarah/windows.py` | what to ask of the window extension | `gi` (Gio) |
@@ -74,7 +74,8 @@ On GNOME Wayland, asking for an app that is already open may only show an "is re
 | No second display | SARAH says so, and still uses a workspace asked for |
 | Wake phrase, then nothing | back to idle after about 5 s |
 | "Sarah" not in the words | nothing happens (`--explain` shows a popup) |
-| Not a command, or "go to" something that is no app | popup showing what was heard, no voice |
+| Not a command, or "go to" something that is no app, and no correction for it | popup showing what was heard, no voice |
+| A correction in the file that may not be used (edited by hand) | it is passed over; SARAH runs as usual |
 | App not found | SARAH says so, launches nothing |
 | Damaged user settings (`~/.config/sarah/config.toml`, which overrides `config.toml` key by key) | popup naming the file; no restart |
 | Microphone or model failure | popup with the reason; the service restarts, and gives up after 5 failures in 5 minutes |
@@ -127,3 +128,7 @@ Wayland lets no ordinary program move another's windows, so `extension/` is a sm
 Timers have no threads. While idle, the assistant looks about once a second of audio for ones that have ended, says so, plays a sound, and drops what the microphone picked up meanwhile. Every settings change restarts SARAH, so the end times are kept in a file in the runtime folder.
 
 A folder is opened instead of an app when its name is said with "folder", or when no app or nickname is exactly that name.
+
+## Corrections
+
+The `[corrections]` table of the settings file maps a phrase SARAH mishears to the command meant. Only when what was heard is no command does `assistant.py` look for it: the whole phrase after the name, in one normal form made by the parser's own functions, so capitals, punctuation and "please" do not count. The command it leads to is carried out as if it had been said, and is not looked up again. `correction` in `intent.py` is the one rule for what may be taught, used when saving and again when using: the phrase must not be empty or a command already, and what it leads to must be a command and never a close.

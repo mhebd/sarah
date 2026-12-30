@@ -35,6 +35,7 @@ class Config:
     max_command_s: float = 8.0
     match_cutoff: float = 0.75
     aliases: dict[str, str] = field(default_factory=dict)
+    corrections: dict[str, str] = field(default_factory=dict)  # misheard phrase: command meant
     tasks: dict[str, bool] = field(default_factory=dict)
 
 
