@@ -319,6 +319,11 @@ def test_a_2_joined_to_the_time_by_a_hyphen_is_to(said, text):
         ("remind me at 5 to plan the weekend", at(30, 17), "plan the weekend"),
         ("remind me at 5 to send the May 5 invoice", at(30, 17), "send the May 5 invoice"),
         ("remind me at 5 to call Rahim on 5 January", at(30, 17), "call Rahim on 5 January"),
+        ("remind me to prepare for tomorrow at 5", at(30, 17), "prepare for tomorrow"),
+        ("remind me to pack for the day after tomorrow at 5", at(30, 17), "pack for the day after tomorrow"),
+        ("remind me to book a table for tonight at 5", at(30, 17), "book a table for tonight"),
+        ("remind me to call her tomorrow at 5", at(31, 17), "call her"),
+        ("remind me to see my doctor about the pain tomorrow at 5", at(31, 17), "see my doctor about the pain"),
         ("remind me to add 1/2 cup of milk at 5", at(30, 17), "add 1/2 cup of milk"),
     ],
 )

@@ -91,6 +91,9 @@ _BEFORE_WEEKDAY = [
         ("coming", True), ("next", True), ("on this", False), ("on", False), ("this", False), ("", False),
     )
 ]
+# after one of these, "tomorrow" and the like are part of the text too: "prepare for tomorrow".
+# Not "her" or "my": "call her tomorrow" is about tomorrow.
+_BEFORE_A_DAY_IN_THE_TEXT = set("for about of until till before after by from to than".split())
 _HALVES = {"morning": "am", "afternoon": "pm", "evening": "pm", "night": "night"}
 # after one of these, a day of the week or a time without "at" is part of the text: "the meeting to 5 PM"
 _IN_THE_TEXT = set(
@@ -136,6 +139,9 @@ def _day_part(words: list[str], i: int) -> tuple | None:
     """"tomorrow evening" and the like, or a day of the week: day, weekday, half and the end."""
     for said, day, half in _DAY_PARTS:
         if words[i : i + len(said)] == said:
+            j = i - 1 - (i > 0 and words[i - 1] == "the")  # "for the day after tomorrow"
+            if day is not None and j >= 0 and words[j] in _BEFORE_A_DAY_IN_THE_TEXT:
+                return None
             return day, None, half, i + len(said)
     for said, never_today in _BEFORE_WEEKDAY:
         j = i + len(said)
