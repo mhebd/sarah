@@ -163,6 +163,6 @@ def test_websites_and_routines_are_type_checked(tmp_path, text):
 
 def test_the_project_starts_with_a_few_websites_and_no_routine(tmp_path):
     config = load_config(Path(__file__).resolve().parents[1] / "config.toml")
-    assert list(config.websites) == ["YouTube", "Google", "Gmail", "Facebook", "GitHub", "WhatsApp"]
+    assert list(config.websites) == ["YouTube", "Gmail", "Facebook", "GitHub", "WhatsApp"]
     assert all(address.startswith("https://") for address in config.websites.values())
     assert config.routines == {}

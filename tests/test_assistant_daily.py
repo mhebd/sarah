@@ -3,12 +3,13 @@
 import subprocess
 from dataclasses import replace
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pytest
 
 from sarah.apps import App
 from sarah.audio import FRAME
-from sarah.config import Config
+from sarah.config import Config, load_config
 from sarah.intent import parse
 from sarah.notes import Notes
 from sarah.reminders import Reminders
@@ -596,3 +597,12 @@ def test_each_routine_has_its_thirty_seconds_and_a_command_is_not_limited():
     rig.assistant._do(parse("sarah open claude on second workspace"))
 
     assert windows.waits == [15, 15, 15]
+
+
+def test_open_google_still_opens_google_chrome_with_the_websites_sarah_starts_with():
+    config = load_config(Path(__file__).resolve().parents[1] / "config.toml")
+    chrome = App("google-chrome.desktop", "Google Chrome")
+
+    rig, fakes = run("open Google", apps={"google": chrome}, config=config)  # the app matches loosely
+
+    assert rig.launched == [chrome] and fakes.calls == []

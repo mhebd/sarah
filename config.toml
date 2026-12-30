@@ -21,7 +21,6 @@ match_cutoff = 0.75          # how close a spoken app name must be
 [websites]
 # what you say = address, opened with "open ..."
 "YouTube" = "https://www.youtube.com"
-"Google" = "https://www.google.com"
 "Gmail" = "https://mail.google.com"
 "Facebook" = "https://www.facebook.com"
 "GitHub" = "https://github.com"

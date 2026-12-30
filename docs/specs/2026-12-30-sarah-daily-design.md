@@ -5,7 +5,7 @@ Approved by the owner on 2026-12-30: routines, websites, reminders, notes and su
 SARAH herself still makes no network call and runs no shell. Commands are spoken in English; replies are in English or Bangla.
 
 ## Websites
-- "open YouTube": opens an address from the user's own list in the default browser. `[websites]` in the config: name -> address. A few common ones are there from the start (YouTube, Google, Gmail, Facebook, GitHub, WhatsApp), and the list is edited in Settings.
+- "open YouTube": opens an address from the user's own list in the default browser. `[websites]` in the config: name -> address. A few common ones are there from the start (YouTube, Gmail, Facebook, GitHub, WhatsApp; not Google, which would take "open Google" from Google Chrome), and the list is edited in Settings.
 - Order for "open X": an app or nickname called exactly X; then a folder; then a website called exactly X; then an app that matches loosely, as today. With the word "website" or "site" after it, always the website.
 - Only `http` and `https` addresses with a host, no user name or password in them, checked when saved and when used. An address typed without a scheme gets `https://`. Nothing heard is ever put into an address.
 - With a workspace or display: not supported; "open YouTube on second workspace" looks for an app, as folders do.
