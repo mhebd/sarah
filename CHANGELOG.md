@@ -24,4 +24,4 @@
 - Unreleased: close, minimize, maximize and restore windows by voice, each with a switch in Settings (run `install-service` again, then log out and in, for the new extension).
 - SARAH Settings has the tray icon as its app icon.
 - Four Bangla voices; with one of them SARAH replies in Bangla (run `setup` once to download them).
-- Commands spoken with a Bangla accent are understood better.
+- Commands spoken with a Bangla accent are understood better, and "move to first workspace" moves the window in use.

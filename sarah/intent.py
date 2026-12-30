@@ -14,6 +14,9 @@ WINDOW_VERBS = {
     "restore": "restore",
 }
 ALL_VERBS = VERBS | MOVE_VERBS | WINDOW_VERBS.keys()
+# A long command word is often half heard: "maximus". "close" and "quit" are never
+# guessed, as closing the wrong thing can lose work.
+_VERB_STARTS = {"maxim": "maximize", "minim": "minimize", "resto": "restore"}
 # ways of saying "the window in front of me"
 THIS_WINDOW = {"this", "it", "this window", "that window", "my window", "current window", "active window", "window", "this app", "that app", "current app", "app"}
 # "all windows but Terminal" must never be taken for Terminal
@@ -37,13 +40,26 @@ _NUMBERS |= {str(i): i for i in range(1, 11)}
 _NUMBERS |= {f"{i}{end}": i for i, end in enumerate("st nd rd th th th th th th th".split(), 1)}
 _ORDINAL = "|".join(_ORDINALS + [w for w in _NUMBERS if w[:1].isdigit() and not w.isdigit()])
 _NUMBER = "|".join([*_NUMBERS, "to", "too"])  # "workspace two" is often heard as these
+_COUNT = "|".join([*_CARDINALS, *map(str, range(1, 11))])
+# how "first" and "second" are heard when spoken with a Bangla accent
+_HEARD_AS = {"fast": "first", "fist": "first", "shaken": "second", "shakened": "second", "shaking": "second", "chicken": "second"}
+_HEARD = "|".join(_HEARD_AS)
+_SPACE = "(?:workspace|work space)"
+# a "2" before a number is "to", unless it is itself the number of a workspace or display
+_TWO_FOR_TO = (
+    "".join(f"(?<!{word} )" for word in ("workspace", "work space", "number", "display", "screen", "monitor"))
+    + f"2(?= (?:{_ORDINAL}|{_COUNT}|{_HEARD}) )"
+)
 # one "on the second workspace" or "secondary display" at the end of what was said
 _PLACE = re.compile(
-    r"(?:^| )(?:and )?(?:(?P<prep>on|to|onto|in|into|at|of) )?(?:(?:the|my) )?(?:"
-    rf"(?P<nth>{_ORDINAL}) (?:workspace|work space)"
-    rf"|(?:workspace|work space) (?:number )?(?P<number>{_NUMBER})"
+    rf"(?:^| )(?:and )?(?:(?P<prep>on|to|onto|in|into|at|of|{_TWO_FOR_TO}) )?(?:(?:the|my) )?(?:"
+    rf"(?P<nth>{_ORDINAL}) {_SPACE}"
+    rf"|{_SPACE} (?:number )?(?P<number>{_NUMBER})"
     r"|(?P<which>primary|main|first|1st|secondary|second|2nd|external|other) (?:display|screen|monitor)"
-    r"|(?:display|screen|monitor) (?:number )?(?P<which_number>one|two|1|2))$"
+    r"|(?:display|screen|monitor) (?:number )?(?P<which_number>one|two|1|2)"
+    # only after "on", "to" and the like: without one, these words are part of a name
+    rf"|(?(prep)(?:(?P<count>{_COUNT}|{_HEARD}) {_SPACE}|(?P<heard>{_HEARD}) (?:display|screen|monitor))|(?!))"
+    r")$"
 )
 
 
@@ -53,6 +69,10 @@ def _words(text: str) -> list[str]:
 
 def has_wake_name(text: str) -> bool:
     return any(word in WAKE_NAMES for word in _words(text))
+
+
+def _verb(word: str) -> str:
+    return next((verb for start, verb in _VERB_STARTS.items() if word.startswith(start)), word)
 
 
 def _request(words: list[str]) -> str:
@@ -75,11 +95,12 @@ def _split_place(said: str) -> tuple[str, int | None, str | None]:
     said = re.sub(r"( please| for me)+$", "", said)
     rest, workspace, display, led = said, None, None, False
     while match := _PLACE.search(rest):
-        if which := match["which"] or match["which_number"]:
+        if which := match["which"] or match["which_number"] or match["heard"]:
+            which = _HEARD_AS.get(which, which)
             display = "primary" if which in ("primary", "main", "first", "1st", "one", "1") else "secondary"
         else:
-            word = match["nth"] or match["number"]
-            workspace = _NUMBERS.get(word, 2)  # "to" and "too" stand for two
+            word = match["nth"] or match["number"] or match["count"]
+            workspace = _NUMBERS.get(_HEARD_AS.get(word, word), 2)  # "to" and "too" stand for two
         rest, led = rest[: match.start()], match["prep"] is not None
     # without "on" or "to" it is part of a name, such as "google workspace one"
     return (rest, workspace, display) if led else (said, None, None)
@@ -106,7 +127,7 @@ def parse(text: str) -> Parsed:
     if heard_name:
         # the last name that a command follows: "Sarah open Sarah Settings" has two
         start = next(
-            (i for i in reversed(heard_name) if _request(words[i + 1 :]).partition(" ")[0] in ALL_VERBS),
+            (i for i in reversed(heard_name) if _verb(_request(words[i + 1 :]).partition(" ")[0]) in ALL_VERBS),
             heard_name[-1],
         )
         words = words[start + 1 :]
@@ -114,14 +135,16 @@ def parse(text: str) -> Parsed:
     if rest in ("", "hey"):
         return Parsed("only_wake")
     verb, _, name = rest.partition(" ")
+    verb = _verb(verb)
     name, workspace, display = _split_place(name)
     name = clean_name(name)
     if verb in MOVE_VERBS and name not in THIS_WINDOW:
         name = name.removesuffix(" window")  # "move the Chrome window"
     if verb in VERBS and name:
         return Parsed("open", name, workspace, display)
-    if verb in MOVE_VERBS and name and (workspace or display):
-        return Parsed("move", name, workspace, display)
+    if verb in MOVE_VERBS and (workspace or display):
+        # "move to first workspace" names no window: the one in use is meant
+        return Parsed("move", name or "this window", workspace, display)
     # with a place it is not a command: ignoring the place could close the wrong window
     if verb in WINDOW_VERBS and not (workspace or display) and rest != "quit it":  # said to people too
         return _window_action(WINDOW_VERBS[verb], name)

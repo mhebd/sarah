@@ -23,6 +23,7 @@ It does not type into apps, chat, or search the web.
 | "Hey Sarah, open Chrome on secondary display" | the same, on the other screen |
 | "Hey Sarah, move Chrome to third workspace" | moves the window you used last; you stay where you are |
 | "Hey Sarah, move this window to primary display" | moves the window you are using |
+| "Hey Sarah, move to first workspace" | the same: with no window named, the one you are using moves |
 
 A workspace beyond the last one means the last one, and GNOME removes workspaces left empty. If GNOME is set to keep workspaces on the primary display only, SARAH says so when asked for a workspace on another display. SARAH does not change your display settings.
 

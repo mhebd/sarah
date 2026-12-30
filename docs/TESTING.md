@@ -73,7 +73,8 @@ After logging out and in, with a second screen plugged in:
 2. "Move terminal to secondary display", then "move this window to primary display".
 3. "Open Chrome on workspace three, secondary display".
 4. Unplug the screen and ask for the secondary display: SARAH says there is none.
-5. Switch off "Move windows" in SARAH Settings: she says it is off.
+5. "Move to first workspace": the window in use moves.
+6. Switch off "Move windows" in SARAH Settings: she says it is off.
 
 ## Closing, minimizing and maximizing (by hand)
 

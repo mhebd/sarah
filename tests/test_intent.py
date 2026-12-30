@@ -88,7 +88,8 @@ def test_parse_where_to_put_it(text, expected):
         ("Sarah open on screen keyboard", Parsed("open", "on screen keyboard")),
         ("Sarah open terminal in second window", Parsed("open", "terminal in second window")),
         ("Sarah move Chrome", Parsed("other")),
-        ("Sarah move to second workspace", Parsed("other")),
+        ("Sarah move first workspace", Parsed("other")),
+        ("Sarah open to first workspace", Parsed("other")),
     ],
 )
 def test_parse_keeps_names_that_only_look_like_places(text, expected):
@@ -146,4 +147,99 @@ def test_parse_window_actions(text, expected):
     ],
 )
 def test_an_unclear_window_action_is_not_a_command(said):
+    assert parse(f"Sarah {said}") == Parsed("other")
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Sarah move to first workspace", Parsed("move", "this window", 1)),
+        ("Sarah send to the second display", Parsed("move", "this window", display="secondary")),
+        ("Sarah put on workspace three", Parsed("move", "this window", 3)),
+        ("Sarah, can you move to the primary screen please", Parsed("move", "this window", display="primary")),
+    ],
+)
+def test_parse_a_move_that_names_no_window_means_the_one_in_use(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Hey Sarah, maximus terminal.", Parsed("maximize", "terminal")),
+        ("Hey Sarah, maximus down your are out", Parsed("maximize", "down your are out")),
+        ("Sarah can you maximum this window", Parsed("maximize", "this window")),
+        ("Sarah minimum Chrome", Parsed("minimize", "chrome")),
+        ("Sarah restoring terminal", Parsed("restore", "terminal")),
+        ("Sarah, maximus Sarah Settings", Parsed("maximize", "sarah settings")),
+        ("Sarah maximus all windows but Terminal", Parsed("other")),
+        ("Sarah minimum all windows", Parsed("other")),
+    ],
+)
+def test_parse_a_half_heard_command_word(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize("said", ["clothes Chrome", "Claude's Chrome", "closer Chrome", "quite Chrome", "quiet Chrome"])
+def test_closing_is_never_guessed(said):
+    assert parse(f"Sarah {said}") == Parsed("other")
+
+
+@pytest.mark.parametrize("name", ["minimal timer", "fast notes", "maxima", "restore point", "portal 2"])
+def test_parse_repairs_no_word_of_an_app_name(name):
+    assert parse(f"Sarah open {name}") == Parsed("open", name)
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Sarah move to fast workspace", Parsed("move", "this window", 1)),
+        ("Sarah move Terminal 2 second workspace.", Parsed("move", "terminal", 2)),
+        ("Sarah, move Terminal 2, second workspace.", Parsed("move", "terminal", 2)),
+        ("Sarah move Terminal 2-shaken workspace.", Parsed("move", "terminal", 2)),
+        ("Sarah move Terminal 2-shakened workspace.", Parsed("move", "terminal", 2)),
+        ("Sarah move Chrome 2-3rd workspace.", Parsed("move", "chrome", 3)),
+        ("Sarah move Chrome 2.3rd workspace.", Parsed("move", "chrome", 3)),
+        ("Sarah move Chrome 2-3 workspace.", Parsed("move", "chrome", 3)),
+        ("Sarah move Chrome to 3 workspace", Parsed("move", "chrome", 3)),
+        ("Sarah move Chrome to the three work space", Parsed("move", "chrome", 3)),
+        ("Sarah open Terminal on Shaken workspace.", Parsed("open", "terminal", 2)),
+        ("Sarah open Terminal on Chicken Workspace.", Parsed("open", "terminal", 2)),
+        ("Sarah move Chrome to fast display", Parsed("move", "chrome", display="primary")),
+        ("Sarah move Chrome to the shaken screen", Parsed("move", "chrome", display="secondary")),
+        ("Sarah move Chrome 2 chicken monitor", Parsed("move", "chrome", display="secondary")),
+        ("Sarah move Chrome 2 second display", Parsed("move", "chrome", display="secondary")),
+        ("Sarah move 2 second workspace", Parsed("move", "this window", 2)),
+    ],
+)
+def test_parse_a_place_heard_wrong(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("Sarah move Chrome to workspace two", Parsed("move", "chrome", 2)),
+        ("Sarah move Chrome to workspace too", Parsed("move", "chrome", 2)),
+        # this 2 is the workspace, not "to"
+        ("Sarah move Chrome to workspace 2 second display", Parsed("move", "chrome", 2, "secondary")),
+        ("Sarah move Chrome to display 2 first workspace", Parsed("move", "chrome", 1, "secondary")),
+        ("Sarah open fast workspace", Parsed("open", "fast workspace")),
+        ("Sarah open chicken screen", Parsed("open", "chicken screen")),
+        ("Sarah open one workspace", Parsed("open", "one workspace")),
+        ("Sarah move Chrome fast workspace", Parsed("other")),
+    ],
+)
+def test_parse_takes_sound_alikes_only_where_a_place_belongs(text, expected):
+    assert parse(text) == expected
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "close Chrome on chicken workspace", "close Chrome 2 second workspace", "close Chrome on fast screen",
+        "close Chrome to 3 workspace", "minimize this window on shaken workspace", "maximize to first workspace",
+    ],
+)
+def test_a_window_action_with_a_misheard_place_is_not_a_command(said):
     assert parse(f"Sarah {said}") == Parsed("other")
