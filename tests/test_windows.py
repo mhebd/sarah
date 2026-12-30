@@ -54,6 +54,8 @@ class FakeShell:
             self.windows = [w for w in self.windows if w.id != id]
         elif action == "shrink" and id not in self.stuck:
             self._change(id, maximized=False, tiled=False, frame=SMALL)
+        elif action == "maximize":
+            self._change(id, maximized=True, frame=AREA)
         elif action == "switch":
             self._change(id, minimized=False, focused=True, here=True)
         return True
@@ -690,3 +692,68 @@ def test_the_workspace_a_number_means(asked, there):
     shell = FakeShell(win(1), workspaces=4)
     assert placer(shell).workspace_there(asked) == there
     assert shell.goes == []
+
+
+def test_a_maximized_window_too_wide_for_half_is_maximized_again():
+    shell = FakeShell(win(1, maximized=True, frame=AREA))
+    shell.narrowest = 900
+    assert placer(shell).tile("term.desktop", "Terminal", "left") == "I couldn't move Terminal"
+    assert shell.windows[0].maximized and shell.windows[0].frame == AREA
+    # it was given its own size back first, so restoring it later still works
+    assert shell.places[-1] == (1, SMALL, False) and shell.acts[-1] == (1, "maximize")
+
+
+def test_a_tiled_window_too_wide_for_the_other_half_is_tiled_as_before():
+    wide = (380, 32, 900, 688)  # snapped to the right and dragged wider than half
+    shell = FakeShell(win(1, tiled=True, frame=wide))
+    shell.narrowest = 900
+    assert placer(shell).tile("term.desktop", "Terminal", "left") == "I couldn't move Terminal"
+    assert shell.windows[0].tiled and shell.windows[0].frame == wide
+    assert shell.places[-1] == (1, wide, True)
+
+
+def test_a_maximized_window_that_refuses_a_new_size_is_maximized_again():
+    class Unplaceable(FakeShell):
+        def place(self, id, rect, tile):
+            super().place(id, rect, tile)
+            return False
+
+    shell = Unplaceable(win(1, maximized=True, frame=AREA))
+    shell.stuck = ()
+    assert placer(shell).tile("term.desktop", "Terminal", "left") == "I couldn't move Terminal"
+    assert shell.acts[-1] == (1, "maximize")
+
+
+def test_tiling_again_waits_for_the_window_to_take_its_own_size():
+    """A real app takes a new size a moment later, and tiling remembers the size it finds."""
+    wide = (380, 32, 900, 688)
+
+    class Slow(FakeShell):
+        later, remembered = None, None
+
+        def place(self, id, rect, tile):
+            if tile:
+                self.remembered = self.windows[0].frame
+            elif rect == SMALL:
+                self.places.append((id, rect, tile))
+                self.later = (self.now + 0.5, rect)
+                return True
+            return super().place(id, rect, tile)
+
+        def list(self):
+            if self.later and self.now >= self.later[0]:
+                self._change(1, frame=self.later[1], tiled=False)
+                self.later = None
+            return super().list()
+
+        def act(self, id, action):
+            if action == "shrink" and self.places:  # the failed half: GNOME's own idea of the size
+                self.acts.append((id, action))
+                self._change(id, frame=wide, tiled=False)
+                return True
+            return super().act(id, action)
+
+    shell = Slow(win(1, tiled=True, frame=wide))
+    shell.narrowest = 900
+    assert placer(shell).tile("term.desktop", "Terminal", "left") == "I couldn't move Terminal"
+    assert shell.remembered == SMALL and shell.windows[0].frame == wide

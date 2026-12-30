@@ -336,26 +336,36 @@ class Placer:
             if not self._shell.act(window.id, "switch"):
                 return problem
             window = self._settled(window.id, lambda w: w.here and not w.minimized)
+        was = None  # how it has to be left if the app will not take the half
         if window is not None and (window.maximized or window.tiled):
             # the app has to have its own size back before it can be given another
-            before = window.frame
+            was, before = window, window.frame
             if not self._shell.act(window.id, "shrink"):
                 return problem
             window = self._settled(window.id, lambda w: not (w.maximized or w.tiled) and w.frame != before)
         if window is None:
             return problem
         before, target = window.frame, _half(window.area, side)
-        if not self._shell.place(window.id, target, True):
-            return problem
-        window = self._settled(window.id, lambda w: w.frame == target)
-        if window is None:
-            return problem
-        if window.frame == target:
-            return None
-        # an app with a smallest size wider than half is left as it was, not stretched part of the way
-        self._shell.act(window.id, "shrink")
-        self._shell.place(window.id, before, False)
+        if self._shell.place(window.id, target, True):
+            window = self._settled(window.id, lambda w: w.frame == target)
+            if window is None:
+                return problem
+            if window.frame == target:
+                return None
+            # an app with a smallest size wider than half is left as it was, not stretched part of the way
+            self._shell.act(window.id, "shrink")
+            self._shell.place(window.id, before, False)
+        if was:
+            self._put_back(was, before)
         return problem
+
+    def _put_back(self, was: Window, own: Rect) -> None:
+        """Maximize or tile again a window that was; `own` is the size it has otherwise."""
+        self._settled(was.id, lambda w: w.frame == own)  # first: this is the size that will be remembered
+        if was.maximized:  # or full screen, which comes back as maximized: the extension cannot tell them apart
+            self._shell.act(was.id, "maximize")
+        else:
+            self._shell.place(was.id, was.frame, True)
 
     def switch(self, app_id: str, name: str) -> str | None:
         """Bring the app's last used window to the front, on whichever workspace. Never opens it."""
