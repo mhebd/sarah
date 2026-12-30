@@ -44,6 +44,13 @@ from sarah.sums import answer
         (", what is 2 plus 2?", "2 plus 2 is 4"),
         ("can you please calculate 2 plus 2 please", "2 plus 2 is 4"),
         ("what is 1000000 times 1000000000", "That number is too big"),
+        ("what is 12 into 8", "12 times 8 is 96"),
+        ("12 into 8 plus 4", "12 times 8 plus 4 is 100"),
+        ("what is 5 plus 3 equals", "5 plus 3 is 8"),
+        ("what is 5 plus 3 equals?", "5 plus 3 is 8"),
+        ("how much is 2 plus 2 equal to", "2 plus 2 is 4"),
+        ("what is 12 into 8 equals to", "12 times 8 is 96"),
+        ("calculate 9 minus 4 is equal to.", "9 minus 4 is 5"),
     ],
 )
 def test_sums(said, reply):
@@ -77,7 +84,8 @@ def test_the_square_root_of_less_than_nothing():
         "what is plus 5", "what is 5 plus apples", "what is 5 divided by 0 apples", "what is 15 percent",
         "what is 200 plus 10 percent", "what is 5 6", "what is 5:30", "open 24/7", "set a 5 minute timer",
         "volume 30", "what is minus 5", "what is 2 to the power of 100", "calculate", "what is 1,2 plus 3",
-        "remind me in 5 minutes", "what is square root", "5 and 3", "what is a plus b",
+        "remind me in 5 minutes", "what is square root", "5 and 3", "what is a plus b", "what is 5 equals", "equal to",
+        "what is 5 plus equals 3", "turn 5 into a file",
     ],
 )
 def test_not_a_sum(said):

@@ -35,7 +35,7 @@ SARAH herself still makes no network call and runs no shell. Commands are spoken
 - "open my notes" opens that file with the default app; if there is none: "There are no notes yet".
 
 ## Sums
-- "what is 15 percent of 2400", "what's 12 times 8", "how much is 100 divided by 4", "calculate 25 plus 17 minus 3", "square root of 144", "5 squared". Digits, decimals, thousands commas and number words up to 999,999,999; the signs the recogniser writes (+ - x × * / ÷ %).
+- "what is 15 percent of 2400", "what's 12 times 8", "how much is 100 divided by 4", "calculate 25 plus 17 minus 3", "square root of 144", "5 squared". Digits, decimals, thousands commas and number words up to 999,999,999; the signs the recogniser writes (+ - x × * / ÷ %). As said in Bangladesh, "12 into 8" is 12 times 8 (the reply says "times", so it is heard), and "equals" or "equal to" at the end is ignored.
 - Ordinary precedence, own small parser, never `eval`. Reply: "15 percent of 2400 is 360"; at most four decimals; "You can't divide by zero"; a result past 10^15: "That number is too big".
 - Anything else after "what is" is not a command, as today.
 

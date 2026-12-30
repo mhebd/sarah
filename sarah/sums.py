@@ -17,9 +17,10 @@ _NEGATIVE_ROOT = "You can't take the square root of a negative number"
 # each opening, filler and sign as the words it may be written with
 _OPENINGS = [o.split() for o in ("what is", "what's", "whats", "how much is", "calculate", "tell me")]
 _FILLERS = [o.split() for o in ("please", "can you", "could you", "hey")]
+_ENDINGS = [o.split() for o in ("please", "is equal to", "equals to", "equal to", "equals")]
 _ADD = {("plus",): "plus", ("+",): "plus", ("minus",): "minus", ("-",): "minus", ("−",): "minus", ("–",): "minus"}
 _MULTIPLY = {
-    ("times",): "times", ("x",): "times", ("×",): "times", ("*",): "times", ("multiplied", "by"): "times",
+    ("times",): "times", ("into",): "times", ("x",): "times", ("×",): "times", ("*",): "times", ("multiplied", "by"): "times",
     ("divided", "by"): "divided by", ("/",): "divided by", ("÷",): "divided by",
 }
 _NEGATIVE = {("minus",): "minus", ("negative",): "minus", ("-",): "minus", ("−",): "minus"}
@@ -147,7 +148,7 @@ def _rounded(value: Fraction) -> str:
 
 
 def _asked(words: list[str]) -> list[str]:
-    """The words of the sum itself, without "what is", "please" and the like."""
+    """The words of the sum itself, without "what is", "please", "equals" and the like."""
     def drop(phrases: list[list[str]]) -> bool:
         nonlocal words
         for phrase in phrases:
@@ -160,8 +161,13 @@ def _asked(words: list[str]) -> list[str]:
     while words and (words[0] in signs and words.pop(0) or drop(_FILLERS)):
         pass
     drop(_OPENINGS)
-    while words and words[-1] in signs | {"please"}:
-        words.pop()
+    while words:
+        if words[-1] in signs:
+            words.pop()
+        elif ending := next((e for e in _ENDINGS if words[-len(e) :] == e), None):
+            del words[-len(ending) :]
+        else:
+            break
     return words
 
 
