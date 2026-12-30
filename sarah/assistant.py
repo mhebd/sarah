@@ -38,6 +38,7 @@ from sarah.tasks import (
     MOVE_WINDOWS,
     NOTES,
     OPEN_APPS,
+    RADIOS,
     SOUND,
     WINDOW_SIZE,
     is_on,
@@ -74,6 +75,7 @@ WINDOW_COMMANDS = {
 SYSTEM_COMMANDS = {
     "volume": SOUND, "media": SOUND,
     "brightness": DESKTOP, "dark_mode": DESKTOP, "quiet": DESKTOP, "screenshot": DESKTOP, "lock": DESKTOP,
+    "wifi": RADIOS, "bluetooth": RADIOS,
     "time": ANSWERS, "date": ANSWERS, "battery": ANSWERS, "disk": ANSWERS, "memory": ANSWERS, "computer": ANSWERS,
     "timer": ANSWERS, "cancel_timer": ANSWERS, "timer_left": ANSWERS, "sum": ANSWERS,
     "reminder": NOTES, "reminders": NOTES, "cancel_reminders": NOTES,
@@ -92,6 +94,8 @@ class Actions:
     brightness: Callable[[str, int | None], Outcome]
     dark_mode: Callable[[bool], Outcome]
     quiet: Callable[[bool], Outcome]  # do not disturb
+    wifi: Callable[[bool], Outcome]
+    bluetooth: Callable[[bool], Outcome]
     screenshot: Callable[[], Outcome]
     lock: Callable[[], Outcome]
     time: Callable[[], Outcome]
@@ -627,6 +631,8 @@ class Assistant:
             "brightness": lambda: actions.brightness(command.option, command.amount),
             "dark_mode": lambda: actions.dark_mode(command.option == "on"),
             "quiet": lambda: actions.quiet(command.option == "on"),
+            "wifi": lambda: actions.wifi(command.option == "on"),
+            "bluetooth": lambda: actions.bluetooth(command.option == "on"),
             "screenshot": actions.screenshot,
             "lock": actions.lock,
             "time": actions.time,

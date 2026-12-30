@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from conftest import RealDesktop
-from sarah import battery, desktop, facts, media, notes, reminders, sound
+from sarah import battery, desktop, facts, media, notes, radios, reminders, sound
 from sarah.feedback import Feedback
 from sarah.folders import Folder, open_folder
 from sarah.outcome import open_uri
@@ -22,6 +22,8 @@ from sarah.timers import default_path
         lambda: desktop.brightness("up"),
         lambda: desktop.dark_mode(True),
         lambda: desktop.do_not_disturb(True),
+        lambda: radios.wifi(True),
+        lambda: radios.bluetooth(True),
         lambda: desktop.screenshot(),
         lambda: desktop.lock(),
         lambda: facts.battery(),

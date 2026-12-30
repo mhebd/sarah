@@ -191,6 +191,7 @@ def test_the_real_actions_are_wired_to_their_modules():
     actions = cli.system_actions()
     assert (actions.volume, actions.media, actions.brightness) == (cli.sound.change, cli.media.control, cli.desktop.brightness)
     assert (actions.dark_mode, actions.quiet) == (cli.desktop.dark_mode, cli.desktop.do_not_disturb)
+    assert (actions.wifi, actions.bluetooth) == (cli.radios.wifi, cli.radios.bluetooth)
     assert (actions.screenshot, actions.lock) == (cli.desktop.screenshot, cli.desktop.lock)
     assert (actions.time, actions.date, actions.battery) == (cli.facts.time_now, cli.facts.date_today, cli.facts.battery)
     assert (actions.find_folder, actions.open_folder) == (cli.folders.find, cli.folders.open_folder)

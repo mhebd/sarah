@@ -5,6 +5,7 @@ from sarah.apps import App
 from sarah.config import ConfigError, load_config
 from sarah.intent import Refused
 from sarah.settings_model import Debouncer, SettingsModel, offset_for, position_for
+from sarah.tasks import RADIOS, TASKS
 from sarah.wake import Voiceprint
 
 CODE = App("code.desktop", "Visual Studio Code")
@@ -302,3 +303,9 @@ def test_websites_and_routines_leave_a_damaged_file_alone(tmp_path, edit):
     with pytest.raises(ConfigError):
         edit(model)
     assert model.user_path.read_text() == "voice = = 1\n"
+
+
+def test_wifi_and_bluetooth_is_its_own_switch_after_the_screen_one():
+    keys = [task.key for task in TASKS]
+    assert keys[keys.index("desktop") + 1] == "radios"
+    assert (RADIOS.label, RADIOS.off_reply) == ("Wi-Fi and Bluetooth", "Wi-Fi and Bluetooth is turned off")

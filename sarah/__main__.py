@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sarah import desktop, extension, facts, folders, media, reminders, sound, status, websites
+from sarah import desktop, extension, facts, folders, media, radios, reminders, sound, status, websites
 from sarah.apps import SETTINGS_APP, launch, list_apps, match_app
 from sarah.assistant import Actions, Assistant
 from sarah.audio import Microphone, MicrophoneError, SpeechDetector
@@ -115,7 +115,8 @@ def system_actions() -> Actions:
     """The real ones: they change this computer."""
     return Actions(
         volume=sound.change, media=media.control, brightness=desktop.brightness, dark_mode=desktop.dark_mode,
-        quiet=desktop.do_not_disturb, screenshot=desktop.screenshot, lock=desktop.lock, time=facts.time_now,
+        quiet=desktop.do_not_disturb, wifi=radios.wifi, bluetooth=radios.bluetooth, screenshot=desktop.screenshot,
+        lock=desktop.lock, time=facts.time_now,
         date=facts.date_today, battery=facts.battery, disk=status.disk_space, memory=status.memory_use,
         computer=status.computer_status, timers=Timers(), find_folder=folders.find,
         open_folder=folders.open_folder, open_website=websites.open_website,
