@@ -251,3 +251,13 @@ def test_listening_gives_heard_popups_a_button_and_ends_it_with_sarah(monkeypatc
     else:
         assert cli.listen(False) == 0
     assert seen == ["Button", "closed"]
+
+
+def test_a_guess_is_given_the_apps_nicknames_websites_and_folders_that_exist(monkeypatch):
+    from sarah.config import Config
+    from sarah.folders import Folder
+
+    monkeypatch.setattr(cli, "list_apps", lambda: [App("t.desktop", "Terminal"), App("f.desktop", "Files")])
+    monkeypatch.setattr(cli.folders, "find", lambda name: Folder(name, "/x") if name in ("Music", "Downloads") else None)
+    config = Config(aliases={"term": "t.desktop"}, websites={"YouTube": "https://www.youtube.com"})
+    assert cli.guess_names(config) == (["Terminal", "Files", "term"], ["YouTube"], ["Downloads", "Music"])

@@ -41,6 +41,11 @@ def _said(name: str) -> str:
     return " ".join(name.casefold().split())
 
 
+def names() -> list[str]:
+    """What SARAH calls the user's folders, each of which may be asked for by any of its names."""
+    return sorted({label for label, _ in _NAMES.values()})
+
+
 def is_folder_name(name: str) -> bool:
     """Whether `name` is one of the folders, whether or not there is one."""
     return _said(name) in _NAMES

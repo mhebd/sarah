@@ -124,6 +124,13 @@ def system_actions() -> Actions:
     )
 
 
+def guess_names(config) -> tuple[list[str], list[str], list[str]]:
+    """What a misheard command may name: the apps and their nicknames, the websites, and the folders that exist."""
+    apps = [app.name for app in list_apps()] + list(config.aliases)  # read now, as find_app does
+    found = [name for name in folders.names() if folders.find(name) is not None]
+    return apps, list(config.websites), found
+
+
 def listen(explain: bool) -> int:
     config = load_config(CONFIG_PATH, USER_CONFIG_PATH)
     voiceprint = Voiceprint.load(VOICEPRINT_PATH)
@@ -146,12 +153,18 @@ def listen(explain: bool) -> int:
         config.voice, speak=speaker.say, popup_on_open=config.popup_on_open,
         language=get_voice(config.voice_name).language, teach_button=TeachButton(),
     )
+    def guess_by_sound(heard: str):  # imported at the first misheard command, not at start
+        from sarah.sounds import guess
+
+        return guess(heard, *guess_names(config))
+
     assistant = Assistant(
         wake, SpeechDetector(), transcriber.transcribe, find_app, launch, feedback,
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
         open_settings=lambda: launch(SETTINGS_APP), windows=Placer(), actions=system_actions(),
         transcribe_note=lambda audio: transcriber.transcribe(audio, hint=False),
+        guess=guess_by_sound,
     )
     listening = f"Listening for: {', '.join(phrases)}. Press Ctrl+C to stop."
     try:
