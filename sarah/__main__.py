@@ -153,7 +153,9 @@ def listen(explain: bool) -> int:
         config.voice, speak=speaker.say, popup_on_open=config.popup_on_open,
         language=get_voice(config.voice_name).language, teach_button=TeachButton(),
     )
-    def guess_by_sound(heard: str):  # imported at the first misheard command, not at start
+
+    # imported at the first misheard command, not at start
+    def guess_by_sound(heard: str):
         from sarah.sounds import guess
 
         return guess(heard, *guess_names(config))
