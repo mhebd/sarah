@@ -23,6 +23,7 @@ from sarah.listener import Listener
 from sarah.notes import Notes
 from sarah.reminders import Reminders
 from sarah.service import LOCK_PATH, install, install_menu_entry, listening_lock, ready_marker
+from sarah.sounds import guess
 from sarah.speech import Speaker
 from sarah.stt import HINT, Transcriber
 from sarah.teach import TeachButton
@@ -154,19 +155,13 @@ def listen(explain: bool) -> int:
         language=get_voice(config.voice_name).language, teach_button=TeachButton(),
     )
 
-    # imported at the first misheard command, not at start
-    def guess_by_sound(heard: str):
-        from sarah.sounds import guess
-
-        return guess(heard, *guess_names(config))
-
     assistant = Assistant(
         wake, SpeechDetector(), transcriber.transcribe, find_app, launch, feedback,
         listener.flush, config,
         report=lambda event: print(event, flush=True), explain=explain,
         open_settings=lambda: launch(SETTINGS_APP), windows=Placer(), actions=system_actions(),
         transcribe_note=lambda audio: transcriber.transcribe(audio, hint=False),
-        guess=guess_by_sound,
+        guess=lambda heard: guess(heard, *guess_names(config)),
     )
     listening = f"Listening for: {', '.join(phrases)}. Press Ctrl+C to stop."
     try:

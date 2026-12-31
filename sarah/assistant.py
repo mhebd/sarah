@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from queue import SimpleQueue
 from time import monotonic
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 import numpy as np
 
@@ -31,6 +31,7 @@ from sarah.notes import NOT_SAVED as NOTE_NOT_SAVED
 from sarah.outcome import Outcome
 from sarah.reminders import Reminder, Reminders
 from sarah.routines import Routine, correction_to_routine, find_routine
+from sarah.sounds import ALLOWED_KINDS, RADIO_KINDS, Guess
 from sarah.sums import answer
 from sarah.tasks import (
     ANSWERS,
@@ -51,9 +52,6 @@ from sarah.teach import ANSWER_S
 from sarah.timers import Timers
 from sarah.websites import asks_for_website, find_website
 from sarah.windows import NEW_WINDOW_S, WindowsUnavailable, no_window
-
-if TYPE_CHECKING:
-    from sarah.sounds import Guess
 
 PREROLL_S = 2.0
 TIMER_CHECK_S = 1.0
@@ -91,14 +89,6 @@ SYSTEM_COMMANDS = {
 }
 # their answers are always shown in a popup
 QUESTIONS = {"time", "date", "battery", "disk", "memory", "computer", "timer_left", "sum", "reminders"}
-# what a misheard command may be guessed as: never closing, locking, muting, cancelling, notes,
-# reminders, timers, sums or numbers. Volume and brightness only up or down.
-GUESSABLE = {
-    "open", "switch", "minimize", "maximize", "restore", "shrink", "move", "tile", "workspace", "desktop",
-    "media", "volume", "brightness", "dark_mode", "quiet", "wifi", "bluetooth", "screenshot",
-    "time", "date", "battery", "disk", "memory", "computer", "timer_left", "reminders", "open_notes",
-}
-NEVER_SURE = {"wifi", "bluetooth"}  # asked about, even when the guess is sure
 
 
 @dataclass(frozen=True)
@@ -168,7 +158,7 @@ class Assistant:
         self, wake, is_speech, transcribe, find_app, launch, feedback, flush, config,
         report=lambda event: None, explain: bool = False, open_settings=lambda: False, windows=None,
         actions: Actions | None = None, transcribe_note=None, clock: Callable[[], float] = monotonic,
-        guess: "Callable[[str], Guess | None] | None" = None,
+        guess: Callable[[str], Guess | None] | None = None,
     ):
         self._clock = clock
         self._guess_heard = guess  # what sarah.sounds makes of a misheard command; None: no guessing
@@ -364,7 +354,7 @@ class Assistant:
         """
         if self._guess_heard is None or not is_on(self._config, GUESS):
             return None
-        if is_command(command, self._is_app) and (command.kind not in GUESSABLE or not self._unfound(command)):
+        if is_command(command, self._is_app) and (command.kind not in ALLOWED_KINDS or not self._unfound(command)):
             return None  # a command SARAH understands is never guessed about, unless it names what she cannot find
         guessed = self._guess_heard(phrase(text))
         if guessed is None:
@@ -372,13 +362,13 @@ class Assistant:
         meant = parse(f"Sarah, {guessed.said}")
         if not self._may_guess(meant):
             return None
-        return meant, guessed.sure and meant.kind not in NEVER_SURE, guessed.said
+        return meant, guessed.sure and meant.kind not in RADIO_KINDS, guessed.said
 
     def _may_guess(self, command: Parsed) -> bool:
         """Whether a guessed command may be carried out or asked about: of a kind that may be guessed,
         with its switch on, and naming what SARAH can find."""
         kind = command.kind
-        if not (is_on(self._config, GUESS) and kind in GUESSABLE):
+        if not (is_on(self._config, GUESS) and kind in ALLOWED_KINDS):
             return False
         if kind in ("volume", "brightness") and (command.option not in ("up", "down") or command.amount is not None):
             return False

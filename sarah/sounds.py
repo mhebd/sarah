@@ -13,7 +13,7 @@ from difflib import SequenceMatcher
 from sarah.apps import can_be_heard
 from sarah.intent import Parsed, parse
 
-# how alike two sounds are: 1 is the same, 0 is nothing alike (tuned with scripts/guess_tune.py)
+# how alike two sounds are: 1 is the same, 0 is nothing alike (tuned on misheard commands in computer voices, 2026-12-31)
 SURE_LIKE = 0.80  # a guess must be this alike to be carried out at once
 SHORT_SURE_LIKE = 0.90  # one or two words are short, so a guess of them must be closer still
 SURE_GAP = 0.06  # and clearly ahead of the next command that means something else
@@ -38,7 +38,7 @@ ALLOWED_KINDS = frozenset({
     "volume", "media", "brightness", "dark_mode", "quiet", "wifi", "bluetooth", "screenshot", "time", "date",
     "battery", "disk", "memory", "computer", "timer_left", "reminders", "open_notes",
 })
-_RADIO_KINDS = ("wifi", "bluetooth")  # switching these is only ever asked, never carried out
+RADIO_KINDS = ("wifi", "bluetooth")  # switching these is only ever asked, never carried out
 _FILLERS = {"the", "a", "an", "my", "please"}  # words that add nothing to a command's sound
 
 _WINDOW = (
@@ -211,6 +211,6 @@ def guess(heard: str, apps: Sequence[str], websites: Sequence[str] = (), folders
         best_like >= (SHORT_SURE_LIKE if len(words) <= 2 else SURE_LIKE)
         and gap >= SURE_GAP
         and (not name or likes[name] >= SURE_NAME_LIKE)
-        and _parsed(best).kind not in _RADIO_KINDS
+        and _parsed(best).kind not in RADIO_KINDS
     )
     return Guess(best, sure)
