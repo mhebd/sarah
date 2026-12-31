@@ -111,6 +111,8 @@ Open **SARAH Settings** from the app menu, say "Sarah, open SARAH Settings", or 
 
 If SARAH keeps hearing one phrase wrongly, add it under **Corrections** in SARAH Settings: "when SARAH hears *mix song*, understand *next song*". The popup that shows what she heard has a **Teach** button (point at the popup to see it), which opens this with the phrase filled in (the text of a popup cannot be copied). The whole phrase after "Sarah" has to match; capitals, punctuation and "please" do not matter. A correction is used only when what she heard is not a command, so it never changes one that works, and it can never close or quit anything or cancel reminders. If it is an app's name that she mishears ("couldn't find for fox"), give the app the nickname "for fox" instead.
 
+If she hears a command wrongly, she may guess it. The guess is made by sound, with no model and no network, and only when nothing else fits: a command that is not one of hers, or an app, folder or website she cannot find. When she is sure, she carries it out and says so. When she is not, a popup asks "Did you mean: ...?" with **Yes** and **Teach** buttons; **Yes** does it, within a minute, and a newer command cancels it. She never guesses closing, quitting, locking, muting, cancelling, notes, reminders, timers, sums or numbers, and Wi-Fi and Bluetooth are only asked about. Turn it off with **Guess misheard commands** in SARAH Settings.
+
 ## Voices
 
 Spoken replies use [Piper](https://github.com/OHF-Voice/piper1-gpl) (GPL-3.0-or-later) with five voices from `rhasspy/piper-voices`: Joe, John, Norman and Kristin are public domain or CC0. **Cori** is Cori Samuel's LibriVox recordings, from NVIDIA's Hi-Fi TTS dataset, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

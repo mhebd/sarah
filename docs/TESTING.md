@@ -143,3 +143,12 @@ Automated tests use fakes, and computer voices stood in for yours. Run `sarah in
 3. Reminder: "remind me in 2 minutes to stretch": the reply names the time. When it is due there is a chime, the reply and a popup that stays until closed, also with do not disturb on. "What are my reminders", "cancel the last reminder". Set one, turn SARAH off, turn her on after its time: it is announced.
 4. Note: "take a note buy milk and eggs", then "take a note", wait for "Go ahead" and speak with a short pause in the middle: one note with all of it. "take a note", then "never mind"; then "take a note" and stay silent. "Open my notes" shows `SARAH notes.md` in Documents. Is "Go ahead" ever in a note? Try with the speakers loud. Then say a note of 20 seconds in one breath, and a reminder of 10: nothing is cut off.
 5. Sum: "what is 15 percent of 2400", "what is 12 times 8", "what is the square root of 144", with an English and a Bangla voice.
+
+## Guessing a misheard command (by hand)
+
+Automated tests use fakes; the guess itself is pure. Run `sarah install-service` and log out and in first, and keep the switch "Guess misheard commands" on.
+
+1. Say a command with a wrong word that is clearly one of hers, such as "Sarah, maximise Terminl" with Terminal open. If SARAH carries it out and says "Maximizing Terminal", the sure guess works. If she only shows "Did you mean: ...?", press **Yes**: it is carried out, without a voice, within a minute.
+2. Ask a question, then say a newer command before pressing Yes: only the newer one is carried out.
+3. Say "Sarah, close Terminal" wrongly, and "Sarah, turn off the TV" (which sounds like Wi-Fi): no window closes, and Wi-Fi is only asked about, never switched off.
+4. Talk after her name, as with a friend ("Sarah, I think the meeting is at five"): nothing is carried out, and any popup has the "Heard: ..." text, not a question.

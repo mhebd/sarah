@@ -39,6 +39,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 | `sarah/apps.py` | list, match and launch apps | `gi` (Gio), `gtk-launch` |
 | `sarah/feedback.py` | popup, speech and the timer sound | `notify-send`, `spd-say`, `canberra-gtk-play` |
 | `sarah/teach.py` | the button on a "Heard: ..." popup | `notify-send`, `setpriv` |
+| `sarah/sounds.py` | a misheard command, matched by sound against the commands it could be, as a `Guess` (the command as text, and whether sure); no model | none |
 | `sarah/windows.py` | what to ask of the window extension | `gi` (Gio) |
 | `sarah/outcome.py` | what an everyday action reports back, their D-Bus call, and opening with the default app | `gi` (Gio), `gio` |
 | `sarah/sound.py` | volume and mute | `wpctl` |
@@ -60,6 +61,7 @@ A wake is only a first guess. SARAH acts only if the transcribed words include "
 ## What a heard phrase does
 
 In this order: a routine whose phrase it is; a command of SARAH's own; a correction, which may lead to a routine; otherwise "Heard: ...". The steps of a routine are carried out one after another in the listening loop, with a stand-in for the replies that keeps only problems and answers for the end. After opening an app, a routine waits for its window if a later step acts on windows or changes the workspace. One routine waits at most 30 seconds in all for windows.
+When nothing fits, a guess is made from sound (`sarah/sounds.py`, given the names SARAH knows now): sure, it is carried out with its usual reply; not sure, a popup asks "Did you mean: ...?" with a Yes button. Yes is handed from the popup's thread to the main loop, which carries it out when idle and only if it is still the newest question, under a minute old, and allowed by its switch again.
 
 ## Voice training
 
@@ -151,3 +153,4 @@ A folder is opened instead of an app when its name is said with "folder", or whe
 The `[corrections]` table of the settings file maps a phrase SARAH mishears to the command meant. Only when what was heard is no command does `assistant.py` look for it: the whole phrase after the name, in one normal form made by the parser's own functions, so capitals, punctuation and "please" do not count. The command it leads to is carried out as if it had been said, and is not looked up again. `correction` in `intent.py` is the one rule for what may be taught, used when saving and again when using: the phrase must not be empty or a command already, and what it leads to must be a command and never a close.
 
 A "Heard: ..." popup has a "Teach" button. `notify-send --action` does not return until the popup is closed or the button pressed, so `teach.py` starts it and waits in a thread; the listening never waits. Only the newest has a live button, none waits more than 10 minutes, and `setpriv --pdeathsig` makes the kernel end it with SARAH, as systemd stops only her main process. It is ended with an interrupt, on which `notify-send` takes its popup away, so none is left with a button that does nothing. If `notify-send` is too old for buttons, the plain popup is shown. The button starts `python -m sarah settings --teach=TEXT` with SARAH's own Python, from her own folder, so it works from the source folder and the package alike.
+A "Did you mean: ..." popup has the same Teach button, and a "Yes" button, which the popup's thread calls back with (`TeachButton.show(..., yes=...)`). That callback only puts the question in a queue; the listening loop takes it up in `feed`.

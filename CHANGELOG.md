@@ -18,6 +18,7 @@
 - Linda and Bryce are gone; whoever had chosen one of them now hears John.
 - A "SARAH Settings" window: listening, start at login, voice, sensitivity, retraining, tasks and nicknames.
 - A tray icon while SARAH listens, and a setting to hide the desktop's microphone icon.
+- A misheard command is guessed by its sound, with no model and no network: carried out when sure, otherwise asked about in a popup with a "Yes" button. Switch: "Guess misheard commands".
 - The popup shown when an app opens can be switched off.
 - A `.deb` package, built with `deb/build_deb.py`.
 - Licensed under GPL-3.0-or-later; install steps in the README.
