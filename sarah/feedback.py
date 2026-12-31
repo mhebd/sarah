@@ -61,6 +61,11 @@ class Feedback:
         if self._teach_button is not None:
             self._teach_button.close()
 
+    def drop_question(self) -> None:
+        """Take away a popup with a Yes button, if one waits: its question is out of date."""
+        if self._teach_button is not None:
+            self._teach_button.close_question()
+
     def say(self, message: str, popup: str | None = None) -> None:
         """Say `message` and show it, or show `popup` where there is more to keep than to say."""
         self.notify(popup or message)

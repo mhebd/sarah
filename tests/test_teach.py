@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from conftest import RealDesktop
-from sarah.teach import LIMIT_S, PROJECT, TeachButton, settings_argv
+from sarah.teach import ANSWER_S, LIMIT_S, PROJECT, TeachButton, settings_argv
 
 POPUP = ["notify-send", "--app-name=SARAH", "--action=teach=Teach", "--", "SARAH", "Heard: mix song"]
 
@@ -256,3 +256,28 @@ def test_a_popup_closed_or_timed_out_does_not_answer_yes(output, code):
     rig.started[-1].end(output, code)
     rig.finish()
     assert answered == []
+
+
+def test_a_question_waits_for_answer_s_and_a_plain_popup_for_the_usual_limit():
+    rig = Rig()
+    rig.button.show(POPUP, "mix song", lambda: None, yes=lambda: None)
+    question = rig.started[-1]
+    rig.button.close()
+    rig.show()
+    plain = rig.started[-1]
+    rig.button.close()
+    rig.finish()
+    assert question.limit == ANSWER_S == 60 and plain.limit == LIMIT_S
+
+
+def test_a_question_is_taken_away_by_close_question_and_a_plain_popup_is_not():
+    rig = Rig()
+    rig.button.show(POPUP, "mix song", lambda: None, yes=lambda: None)
+    question = rig.started[-1]
+    rig.button.close_question()
+    assert question.asked == [signal.SIGINT] and question.reaped
+    plain = rig.show()
+    rig.button.close_question()
+    assert plain.asked == [] and plain.returncode is None
+    rig.button.close()
+    rig.finish()

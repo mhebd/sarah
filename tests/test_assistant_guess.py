@@ -6,6 +6,7 @@ from dataclasses import dataclass
 import pytest
 
 from sarah.apps import App
+from sarah.assistant import ANSWER_S
 from sarah.config import Config
 from test_assistant import CLAUDE, QUIET, TALK, WAKE, Fakes, Rig, Windows, command
 
@@ -241,3 +242,20 @@ def test_a_command_of_a_kind_that_is_never_guessed_is_not_guessed_about():
 def test_talk_that_is_no_command_is_still_guessed_about():
     rig, guesser = misheard("go to bed", Guessed("open Claude", True))
     assert guesser.asked == ["go to bed"] and rig.launched == [CLAUDE]
+
+
+def test_a_newer_command_takes_the_question_popup_away():
+    rig = asked(heard=("Hey Sarah open photoshop", "Hey Sarah open Claude"))
+    assert rig.dropped == 0
+    rig.feed(WAKE, *[TALK] * 5, *[QUIET] * 10)  # a newer command, which is understood
+    assert rig.dropped == 1 and rig.launched == [CLAUDE]
+
+
+def test_yes_after_sixty_seconds_does_nothing_and_logs_no_words():
+    now = [0.0]
+    rig = asked(clock=lambda: now[0])
+    now[0] = ANSWER_S + 0.5
+    rig.yeses[0]()
+    rig.feed(QUIET)
+    assert rig.launched == [] and rig.said == []
+    assert not any("photoshop" in event for event in rig.events)

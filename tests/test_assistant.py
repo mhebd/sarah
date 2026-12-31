@@ -30,6 +30,7 @@ class Rig:
         self.opened = []  # replies that say an app is opening
         self.teachable = []  # what the popups with a Teach button would teach
         self.yeses = []  # the functions of the popups with a Yes button
+        self.dropped = 0  # questions about a guess taken away
         self.chimes = 0
         self.reminded = []  # reminders that came due, each time
         rig = self
@@ -68,6 +69,10 @@ class Rig:
             @staticmethod
             def chime():
                 rig.chimes += 1
+
+            @staticmethod
+            def drop_question():
+                rig.dropped += 1
 
             @staticmethod
             def remind(messages):

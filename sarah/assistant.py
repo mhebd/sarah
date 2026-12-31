@@ -47,6 +47,7 @@ from sarah.tasks import (
     Task,
     is_on,
 )
+from sarah.teach import ANSWER_S
 from sarah.timers import Timers
 from sarah.websites import asks_for_website, find_website
 from sarah.windows import NEW_WINDOW_S, WindowsUnavailable, no_window
@@ -98,7 +99,6 @@ GUESSABLE = {
     "time", "date", "battery", "disk", "memory", "computer", "timer_left", "reminders", "open_notes",
 }
 NEVER_SURE = {"wifi", "bluetooth"}  # asked about, even when the guess is sure
-ANSWER_S = 60.0  # a question about a guess is good for this long
 
 
 @dataclass(frozen=True)
@@ -314,7 +314,9 @@ class Assistant:
             self._finish()
             return
 
-        self._question = None  # a newer command makes a question about a guess out of date
+        if self._question is not None:  # a newer command makes a question about a guess out of date
+            self._question = None
+            self._feedback.drop_question()
         command = parse(text)
         if command.kind == "only_wake":
             if self._elapsed < self._timeout:
