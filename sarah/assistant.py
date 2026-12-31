@@ -362,8 +362,8 @@ class Assistant:
         """
         if self._guess_heard is None or not is_on(self._config, GUESS):
             return None
-        if is_command(command, self._is_app) and not self._unfound(command):
-            return None
+        if is_command(command, self._is_app) and (command.kind not in GUESSABLE or not self._unfound(command)):
+            return None  # a command SARAH understands is never guessed about, unless it names what she cannot find
         guessed = self._guess_heard(phrase(text))
         if guessed is None:
             return None

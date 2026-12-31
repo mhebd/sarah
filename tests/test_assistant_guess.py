@@ -231,3 +231,13 @@ def test_yes_pressed_without_a_question_does_nothing():
     rig = command(["Hey Sarah mix song"], apps=APPS)
     rig.feed(QUIET)
     assert rig.launched == []
+
+
+def test_a_command_of_a_kind_that_is_never_guessed_is_not_guessed_about():
+    rig, guesser = misheard("close Fierfox", Guessed("open Claude", True))
+    assert guesser.asked == [] and rig.launched == [] and rig.said == ["I couldn't find fierfox"]
+
+
+def test_talk_that_is_no_command_is_still_guessed_about():
+    rig, guesser = misheard("go to bed", Guessed("open Claude", True))
+    assert guesser.asked == ["go to bed"] and rig.launched == [CLAUDE]
