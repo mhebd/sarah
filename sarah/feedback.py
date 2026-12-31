@@ -1,6 +1,7 @@
 """Popups and spoken replies."""
 
 import subprocess
+from collections.abc import Callable
 
 from sarah.replies import in_language
 
@@ -39,15 +40,22 @@ class Feedback:
         self._speak = speak  # the natural voice; returns False if it cannot
         self._run = run
 
-    def notify(self, message: str, teach: str | None = None) -> None:
-        """A popup. With `teach`, what was heard, it gets a button to make a correction of it."""
+    def notify(self, message: str, teach: str | None = None, yes: Callable[[], None] | None = None) -> None:
+        """A popup. With `teach`, what was heard, it gets a button to make a correction of it.
+
+        With `yes` as well, a "Yes" button that calls it, for a question about what was heard.
+        """
         start = ["notify-send", "--app-name=SARAH"]
         text = ["--", "SARAH", in_language(self._language, message)]
         if teach is None or self._teach_button is None:
             self._call([*start, *text])
             return
-        action = f"--action=teach={in_language(self._language, 'Teach')}"
-        self._teach_button.show([*start, action, *text], teach, lambda: self._call([*start, *text]))
+        actions = [f"--action=teach={in_language(self._language, 'Teach')}"]
+        if yes is not None:
+            actions.insert(0, f"--action=yes={in_language(self._language, 'Yes')}")
+        self._teach_button.show(
+            [*start, *actions, *text], teach, lambda: self._call([*start, *text]), yes=yes,
+        )
 
     def close(self) -> None:
         if self._teach_button is not None:

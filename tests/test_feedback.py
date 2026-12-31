@@ -116,8 +116,8 @@ class Button:
     def __init__(self):
         self.shown, self.closed = [], False
 
-    def show(self, popup, heard, without):
-        self.shown.append((popup, heard, without))
+    def show(self, popup, heard, without, yes=None):
+        self.shown.append((popup, heard, without, yes))
 
     def close(self):
         self.closed = True
@@ -131,9 +131,9 @@ def test_what_was_heard_gets_a_teach_button(language, label, body):
     button = Button()
     feedback = Feedback(False, run=run, language=language, teach_button=button)
     feedback.notify("Heard: <b>mix</b>", teach="<b>mix</b>")
-    [(popup, heard, without)] = button.shown
+    [(popup, heard, without, yes)] = button.shown
     assert popup == ["notify-send", "--app-name=SARAH", f"--action=teach={label}", "--", "SARAH", body]
-    assert heard == "<b>mix</b>" and calls == []
+    assert heard == "<b>mix</b>" and yes is None and calls == []
     without()  # no button to be had: the popup as it was
     assert calls == [["notify-send", "--app-name=SARAH", "--", "SARAH", body]]
     feedback.close()
@@ -190,3 +190,14 @@ def test_reminders_are_translated_one_by_one():
     )
     assert calls[0][-1].split("\n")[0] == "রিমাইন্ডার: 0"
     assert spoken[-1] == "আরও ৩টি রিমাইন্ডার স্ক্রিনে আছে"
+
+
+def test_a_question_has_a_yes_button_beside_teach():
+    button = Button()
+    answer = lambda: None  # noqa: E731
+    feedback = Feedback(True, run=recorder()[1], teach_button=button, language="bn")
+    feedback.notify("Did you mean: maximize Terminal?", teach="mix", yes=answer)
+    [(popup, heard, _, yes)] = button.shown
+    assert popup[2:4] == ["--action=yes=হ্যাঁ", "--action=teach=শেখান"]
+    assert popup[-1] == "আপনি কি বলতে চেয়েছেন: maximize Terminal?"
+    assert (heard, yes) == ("mix", answer)

@@ -43,8 +43,13 @@ class TeachButton:
         self._spawn, self._limit = spawn or subprocess.Popen, limit_s
         self._waiting = None
 
-    def show(self, popup: list[str], heard: str, without: Callable[[], None]) -> None:
-        """Start `popup`, a `notify-send` with the button. `without` shows it plain if that fails."""
+    def show(
+        self, popup: list[str], heard: str, without: Callable[[], None], yes: Callable[[], None] | None = None,
+    ) -> None:
+        """Start `popup`, a `notify-send` with the button. `without` shows it plain if that fails.
+
+        With `yes`, a second button: it is called from the waiting thread when pressed.
+        """
         self.close()
         try:
             # from the calling thread: the popup ends with the thread that started it
@@ -53,7 +58,7 @@ class TeachButton:
             without()
             return
         self._waiting = process
-        threading.Thread(target=self._wait, args=(process, heard, without), name="teach", daemon=True).start()
+        threading.Thread(target=self._wait, args=(process, heard, without, yes), name="teach", daemon=True).start()
 
     def close(self) -> None:
         """End the waiting popup, if there is one."""
@@ -61,7 +66,7 @@ class TeachButton:
         if process is not None:
             _end(process)
 
-    def _wait(self, process, heard: str, without: Callable[[], None]) -> None:
+    def _wait(self, process, heard: str, without: Callable[[], None], yes: Callable[[], None] | None) -> None:
         try:
             answer, _ = process.communicate(timeout=self._limit)
         except subprocess.TimeoutExpired:
@@ -73,6 +78,8 @@ class TeachButton:
             return
         if process.returncode > 0:
             without()  # an older notify-send has no buttons
+        elif answer.strip() == "yes" and yes is not None:
+            yes()
         elif answer.strip() == "teach":
             self._open(heard)
 

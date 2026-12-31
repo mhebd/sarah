@@ -230,3 +230,29 @@ def _running(pid: int) -> bool:
 def test_the_real_popup_and_window_are_out_of_reach_of_tests(reach):
     with pytest.raises(RealDesktop):
         reach()
+
+
+def test_yes_is_handed_to_the_caller_from_the_waiting_thread():
+    rig = Rig()
+    answered = []
+    rig.button.show(POPUP, "mix song", lambda: rig.plain.append(1), yes=lambda: answered.append(threading.current_thread().name))
+    rig.started[-1].end("yes\n")
+    rig.finish()
+    assert answered == ["teach"] and rig.plain == [] and len(rig.started) == 1  # no settings window
+
+
+def test_yes_without_a_yes_function_does_nothing():
+    rig = Rig()
+    rig.show().end("yes\n")
+    rig.finish()
+    assert len(rig.started) == 1 and rig.plain == []
+
+
+@pytest.mark.parametrize("output,code", [("", 0), ("", -2)])
+def test_a_popup_closed_or_timed_out_does_not_answer_yes(output, code):
+    answered = []
+    rig = Rig()
+    rig.button.show(POPUP, "mix song", lambda: None, yes=lambda: answered.append(1))
+    rig.started[-1].end(output, code)
+    rig.finish()
+    assert answered == []
