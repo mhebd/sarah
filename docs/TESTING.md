@@ -146,9 +146,9 @@ Automated tests use fakes, and computer voices stood in for yours. Run `sarah in
 
 ## Guessing a misheard command (by hand)
 
-Automated tests use fakes; the guess itself is pure. Run `sarah install-service` and log out and in first, and keep the switch "Guess misheard commands" on.
+Automated tests use fakes; the guess itself is pure. Keep the switch "Guess misheard commands" on.
 
-1. Say a command with a wrong word that is clearly one of hers, such as "Sarah, maximise Terminl" with Terminal open. If SARAH carries it out and says "Maximizing Terminal", the sure guess works. If she only shows "Did you mean: ...?", press **Yes**: it is carried out, without a voice, within a minute.
-2. Ask a question, then say a newer command before pressing Yes: only the newer one is carried out.
+1. Say a command unclearly, or with a like-sounding word, such as "Sarah, dark mood off" or "Sarah, put Terminal on the lift". If SARAH carries it out and gives her usual reply, the sure guess works. If she only shows "Did you mean: ...?", press **Yes**: she then carries it out and gives her usual reply, voice included. The popup goes away by itself after a minute.
+2. Ask a question, then say a newer command before pressing Yes: the question's popup goes away, and only the newer command is carried out.
 3. Say "Sarah, close Terminal" wrongly, and "Sarah, turn off the TV" (which sounds like Wi-Fi): no window closes, and Wi-Fi is only asked about, never switched off.
 4. Talk after her name, as with a friend ("Sarah, I think the meeting is at five"): nothing is carried out, and any popup has the "Heard: ..." text, not a question.
