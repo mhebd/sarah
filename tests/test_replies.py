@@ -459,7 +459,13 @@ def test_bangla_for_the_computer_status(english, bangla):
 
 
 def test_only_what_sarah_does_by_herself_has_no_reply_for_being_off():
-    assert [task.key for task in TASKS if not task.off_reply] == ["battery_warning"]
+    assert [task.key for task in TASKS if not task.off_reply] == ["battery_warning", "guess"]
+
+
+def test_guessing_is_a_task_of_its_own_and_is_on_by_default():
+    assert TASKS[-1].key == "guess" and TASKS[-1].label == "Guess misheard commands"
+    assert in_language("bn", "Did you mean: maximize Terminal?") == "আপনি কি বলতে চেয়েছেন: maximize Terminal?"
+    assert in_language("bn", "Yes") == "হ্যাঁ" and in_language("bn", "Teach") == "শেখান"
 
 
 @pytest.mark.parametrize(

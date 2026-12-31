@@ -25,7 +25,8 @@ ANSWERS = Task(
 )
 NOTES = Task("notes", "Notes and reminders", "Notes and reminders is turned off")
 BATTERY_WARNING = Task("battery_warning", "Low battery warning")  # no command: she warns by herself
-TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, RADIOS, ANSWERS, NOTES, BATTERY_WARNING)
+GUESS = Task("guess", "Guess misheard commands")  # no command: she asks, or acts, when a command was misheard
+TASKS = (OPEN_APPS, MOVE_WINDOWS, CLOSE_APPS, WINDOW_SIZE, SOUND, DESKTOP, RADIOS, ANSWERS, NOTES, BATTERY_WARNING, GUESS)
 
 
 def is_on(config: Config, task: Task) -> bool:

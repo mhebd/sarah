@@ -196,6 +196,7 @@ _REPEATED = [
 _BANGLA = [
     # first: what was heard is repeated whole, however much it looks like one of the others
     (r"Heard: (.*)", "শুনেছি: {}"),
+    (r"Did you mean: (.+)\?", "আপনি কি বলতে চেয়েছেন: {}?"),
     (r"Ignored, no 'Sarah' heard: (.*)", "বাদ দিয়েছি, 'Sarah' শুনিনি: {}"),
     (r"Opening (.+)", "{} খুলছি"),
     (r"Moving (.+)", "{} সরাচ্ছি"),
@@ -242,6 +243,7 @@ _BANGLA = [
 ]
 _FIXED = {  # these look like one of the above with a name
     "Teach": "শেখান",  # the button on a "Heard: ..." popup
+    "Yes": "হ্যাঁ",  # the button on a "Did you mean: ..." popup
     "Opening apps is turned off": "অ্যাপ খোলার সুবিধা বন্ধ করা আছে",
     "Moving windows is turned off": "উইন্ডো সরানোর সুবিধা বন্ধ করা আছে",
     "Closing apps is turned off": "অ্যাপ বন্ধ করার সুবিধা বন্ধ করা আছে",
