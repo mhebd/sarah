@@ -1,5 +1,6 @@
 """A misheard command is guessed by sound: carried out when sure, asked about when not."""
 
+import threading
 from dataclasses import dataclass
 
 import pytest
@@ -138,3 +139,95 @@ def test_a_missing_folder_is_still_guessed_about_but_a_folder_that_exists_is_ope
 def test_this_window_and_settings_are_never_guessed_about():
     rig, guesser = misheard("maximize this window", Guessed("open Claude", True), windows=Windows())
     assert guesser.asked == [] and rig.launched == []
+
+
+def asked(answer=Guessed("open Claude", False), heard=("Hey Sarah open photoshop",), **options):
+    """A rig in which a guess is asked about: the popup's "Yes" is in `yeses`, not yet pressed."""
+    guesser = Guesser(answer)
+    rig = Rig(list(heard), apps=options.pop("apps", APPS), guess=guesser, **options)
+    rig.feed(WAKE, *[TALK] * 5, *[QUIET] * 10)
+    return rig
+
+
+def test_yes_is_carried_out_when_idle_and_pressed_from_another_thread():
+    rig = asked()
+    assert rig.launched == [] and rig.said == []
+    thread = threading.Thread(target=rig.yeses[0], name="teach")
+    thread.start()
+    thread.join(5)
+    assert rig.launched == []  # nothing is done in the popup's thread
+    rig.feed(QUIET)
+    assert rig.launched == [CLAUDE] and rig.said == ["Opening Claude"]
+    assert rig.assistant.state == "idle" and rig.flushes == 2
+
+
+def test_yes_waits_until_sarah_is_idle_again():
+    rig = asked(heard=("Hey Sarah open photoshop", "mumble"))
+    rig.feed(WAKE)  # capturing
+    rig.yeses[0]()
+    rig.feed(*[TALK] * 5, *[QUIET] * 10)  # no name in what was said: ignored, and SARAH is idle
+    assert rig.launched == []
+    rig.feed(QUIET)
+    assert rig.launched == [CLAUDE]
+
+
+def test_a_newer_command_cancels_the_question():
+    rig = asked(heard=("Hey Sarah open photoshop", "Hey Sarah open Claude"))
+    rig.feed(WAKE)
+    rig.yeses[0]()
+    rig.feed(*[TALK] * 5, *[QUIET] * 10)  # a newer command is taken, and carried out
+    rig.feed(QUIET)
+    assert rig.launched == [CLAUDE] and rig.said == ["Opening Claude"]
+
+
+def test_a_question_is_good_for_sixty_seconds():
+    now = [0.0]
+    rig = asked(clock=lambda: now[0])
+    now[0] = 60.0
+    rig.yeses[0]()
+    rig.feed(QUIET)
+    assert rig.launched == [CLAUDE]
+
+
+def test_a_question_older_than_sixty_seconds_does_nothing():
+    now = [0.0]
+    rig = asked(clock=lambda: now[0])
+    now[0] = 60.5
+    rig.yeses[0]()
+    rig.feed(QUIET)
+    assert rig.launched == [] and rig.said == []
+
+
+def test_only_the_newest_question_counts():
+    rig = asked(heard=("Hey Sarah open photoshop", "Hey Sarah open photoshop"))
+    rig.feed(WAKE, *[TALK] * 5, *[QUIET] * 10)
+    rig.yeses[0]()
+    rig.feed(QUIET)
+    assert rig.launched == []
+    rig.yeses[1]()
+    rig.feed(QUIET)
+    assert rig.launched == [CLAUDE]
+
+
+def test_yes_is_checked_again_when_pressed():
+    config = Config()
+    rig = asked(config=config)
+    config.tasks["guess"] = False
+    rig.yeses[0]()
+    rig.feed(QUIET)
+    assert rig.launched == []
+
+
+def test_yes_is_checked_again_for_the_app_still_being_there():
+    apps = dict(APPS)
+    rig = asked(apps=apps)
+    del apps["claude"]
+    rig.yeses[0]()
+    rig.feed(QUIET)
+    assert rig.launched == [] and rig.said == []
+
+
+def test_yes_pressed_without_a_question_does_nothing():
+    rig = command(["Hey Sarah mix song"], apps=APPS)
+    rig.feed(QUIET)
+    assert rig.launched == []

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from queue import SimpleQueue
 from time import monotonic
 from typing import TYPE_CHECKING, Literal
 
@@ -172,6 +173,7 @@ class Assistant:
         self._clock = clock
         self._guess_heard = guess  # what sarah.sounds makes of a misheard command; None: no guessing
         self._question: _Question | None = None  # the newest guess asked about
+        self._yes: SimpleQueue = SimpleQueue()  # questions "Yes" was pressed for, from the popup's thread
         self._wait_left: float | None = None  # for windows, in all, while a routine runs
         self._windows = windows
         self._actions = actions
@@ -200,6 +202,8 @@ class Assistant:
     def feed(self, frame: np.ndarray) -> None:
         speaking = self._is_speech(frame)
         if self.state == "idle":
+            if not self._yes.empty() and self._answered_yes():
+                return
             self._unchecked += 1
             if self._unchecked >= _frames(TIMER_CHECK_S):
                 self._unchecked = 0
@@ -414,8 +418,29 @@ class Assistant:
     def _ask(self, meant: Parsed, said: str, text: str) -> None:
         """A popup asks whether `said` is meant. No voice: and nothing is done until "Yes"."""
         self._report("asking about a guess")
-        self._question = _Question(meant, self._clock())
-        self._feedback.notify(f"Did you mean: {said}?", teach=text)
+        question = self._question = _Question(meant, self._clock())
+        self._feedback.notify(f"Did you mean: {said}?", teach=text, yes=lambda: self._yes.put(question))
+
+    def _answered_yes(self) -> bool:
+        """Carry out the guess that "Yes" was pressed for, if it is still the newest, not too old, and allowed.
+
+        Called only when idle, in the main loop. Whether a command was carried out.
+        """
+        pressed = None
+        while not self._yes.empty():
+            pressed = self._yes.get_nowait()
+        question = self._question
+        if pressed is None or pressed is not question or self._clock() - question.asked_at > ANSWER_S:
+            return False
+        self._question = None  # answered, whatever comes of it
+        if not self._may_guess(question.command):
+            self._report("guess: not done")
+            return False
+        self._report("carrying out a guess")
+        self._do(question.command)
+        self._flush()  # drop what the microphone picked up while replying
+        self._finish()
+        return True
 
     def _await_note(self) -> None:
         self._note_next = False
