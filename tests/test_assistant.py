@@ -23,7 +23,7 @@ def translated(message):
 
 
 class Rig:
-    def __init__(self, transcripts, launches=True, config=Config(), apps=APPS, **options):
+    def __init__(self, transcripts, launches=True, config=Config(), apps=APPS, find=None, **options):
         self.transcripts = list(transcripts)
         self.heard, self.launched, self.said, self.popups, self.events = [], [], [], [], []
         self.flushes = self.resets = 0
@@ -93,7 +93,7 @@ class Rig:
 
         def find_app(name, exact=False):
             self.exact = exact
-            return apps.get(name)
+            return find(name, exact) if find else apps.get(name)
 
         self.assistant = Assistant(
             Wake(),
