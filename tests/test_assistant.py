@@ -29,6 +29,7 @@ class Rig:
         self.flushes = self.resets = 0
         self.opened = []  # replies that say an app is opening
         self.teachable = []  # what the popups with a Teach button would teach
+        self.yeses = []  # the functions of the popups with a Yes button
         self.chimes = 0
         self.reminded = []  # reminders that came due, each time
         rig = self
@@ -50,11 +51,13 @@ class Rig:
                     rig.popups.append(popup)
 
             @staticmethod
-            def notify(message, teach=None):
+            def notify(message, teach=None, yes=None):
                 translated(message)
                 rig.popups.append(message)
                 if teach is not None:
                     rig.teachable.append(teach)
+                if yes is not None:
+                    rig.yeses.append(yes)
 
             @staticmethod
             def opened(message):

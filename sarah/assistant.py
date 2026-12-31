@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 import numpy as np
 
@@ -14,6 +14,7 @@ from sarah.feedback import Gathered
 from sarah.folders import Folder, is_folder_name
 from sarah.intent import (
     THIS_WINDOW,
+    Parsed,
     Refused,
     clean_name,
     correction,
@@ -35,17 +36,22 @@ from sarah.tasks import (
     BATTERY_WARNING,
     CLOSE_APPS,
     DESKTOP,
+    GUESS,
     MOVE_WINDOWS,
     NOTES,
     OPEN_APPS,
     RADIOS,
     SOUND,
     WINDOW_SIZE,
+    Task,
     is_on,
 )
 from sarah.timers import Timers
 from sarah.websites import asks_for_website, find_website
 from sarah.windows import NEW_WINDOW_S, WindowsUnavailable, no_window
+
+if TYPE_CHECKING:
+    from sarah.sounds import Guess
 
 PREROLL_S = 2.0
 TIMER_CHECK_S = 1.0
@@ -83,6 +89,23 @@ SYSTEM_COMMANDS = {
 }
 # their answers are always shown in a popup
 QUESTIONS = {"time", "date", "battery", "disk", "memory", "computer", "timer_left", "sum", "reminders"}
+# what a misheard command may be guessed as: never closing, locking, muting, cancelling, notes,
+# reminders, timers, sums or numbers. Volume and brightness only up or down.
+GUESSABLE = {
+    "open", "switch", "minimize", "maximize", "restore", "shrink", "move", "tile", "workspace", "desktop",
+    "media", "volume", "brightness", "dark_mode", "quiet", "wifi", "bluetooth", "screenshot",
+    "time", "date", "battery", "disk", "memory", "computer", "timer_left", "reminders", "open_notes",
+}
+NEVER_SURE = {"wifi", "bluetooth"}  # asked about, even when the guess is sure
+ANSWER_S = 60.0  # a question about a guess is good for this long
+
+
+@dataclass(frozen=True)
+class _Question:
+    """A guess asked about: the command it would carry out, and when it was asked."""
+
+    command: Parsed
+    asked_at: float
 
 
 @dataclass(frozen=True)
@@ -120,6 +143,19 @@ def _needs_windows(command) -> bool:
     return command.kind in WINDOW_COMMANDS or command.kind in ("desktop", "workspace")
 
 
+def _task_of(kind: str) -> Task | None:
+    """The switch that covers a command of this kind."""
+    if kind == "open":
+        return OPEN_APPS
+    if kind == "workspace":
+        return MOVE_WINDOWS
+    if kind == "desktop":
+        return WINDOW_SIZE
+    if kind in WINDOW_COMMANDS:
+        return WINDOW_COMMANDS[kind][0]
+    return SYSTEM_COMMANDS.get(kind)
+
+
 def _frames(seconds: float) -> int:
     return round(seconds * SAMPLE_RATE / FRAME)
 
@@ -131,8 +167,11 @@ class Assistant:
         self, wake, is_speech, transcribe, find_app, launch, feedback, flush, config,
         report=lambda event: None, explain: bool = False, open_settings=lambda: False, windows=None,
         actions: Actions | None = None, transcribe_note=None, clock: Callable[[], float] = monotonic,
+        guess: "Callable[[str], Guess | None] | None" = None,
     ):
         self._clock = clock
+        self._guess_heard = guess  # what sarah.sounds makes of a misheard command; None: no guessing
+        self._question: _Question | None = None  # the newest guess asked about
         self._wait_left: float | None = None  # for windows, in all, while a routine runs
         self._windows = windows
         self._actions = actions
@@ -271,6 +310,7 @@ class Assistant:
             self._finish()
             return
 
+        self._question = None  # a newer command makes a question about a guess out of date
         command = parse(text)
         if command.kind == "only_wake":
             if self._elapsed < self._timeout:
@@ -291,12 +331,91 @@ class Assistant:
         if routine:
             self._run_routine(routine)
         else:
-            self._do(command, text)
+            self._heard(command, text)
         self._flush()  # drop what the microphone picked up while replying
         if self._note_next:
             self._await_note()
         else:
             self._finish()
+
+    def _heard(self, command: Parsed, text: str) -> None:
+        """Carry out `command`. When nothing fits, a guess at what was misheard comes first."""
+        guessed = self._misheard(command, text)
+        if guessed is None:
+            self._do(command, text)
+            return
+        meant, sure, said = guessed
+        if sure:
+            self._report("guessing a misheard command")
+            self._do(meant)
+        else:
+            self._ask(meant, said, text)
+
+    def _misheard(self, command: Parsed, text: str) -> tuple[Parsed, bool, str] | None:
+        """What the words are guessed to mean, whether surely, and the guess as text; None to do as before.
+
+        Only when nothing fits: not a command, or one on a name SARAH cannot find.
+        """
+        if self._guess_heard is None or not is_on(self._config, GUESS):
+            return None
+        if is_command(command, self._is_app) and not self._unfound(command):
+            return None
+        guessed = self._guess_heard(phrase(text))
+        if guessed is None:
+            return None
+        meant = parse(f"Sarah, {guessed.said}")
+        if not self._may_guess(meant):
+            return None
+        return meant, guessed.sure and meant.kind not in NEVER_SURE, guessed.said
+
+    def _may_guess(self, command: Parsed) -> bool:
+        """Whether a guessed command may be carried out or asked about: of a kind that may be guessed,
+        with its switch on, and naming what SARAH can find."""
+        kind = command.kind
+        if not (is_on(self._config, GUESS) and kind in GUESSABLE):
+            return False
+        if kind in ("volume", "brightness") and (command.option not in ("up", "down") or command.amount is not None):
+            return False
+        task = _task_of(kind)
+        if task is None or not is_on(self._config, task) or (kind in SYSTEM_COMMANDS and not self._actions):
+            return False
+        return not self._unfound(command)
+
+    def _unfound(self, command: Parsed) -> bool:
+        """Whether the app, folder or website that `command` names is one "I couldn't find" would be said for.
+
+        Looks only: nothing is opened, and nothing is said.
+        """
+        said = command.name
+        if command.kind == "open":
+            if is_settings_request(said):
+                return False
+            if not self._actions or command.workspace or command.display:
+                return self._find_app(said) is None
+            if asks_for_website(said):
+                return self._website(said) is None
+            name = said.removeprefix("my ")
+            asked = name.endswith(" folder")
+            name = name.removesuffix(" folder")
+            if is_folder_name(name) and not self._is_called(said):
+                if not asked and self._is_called(name):
+                    said = name
+                elif self._actions.find_folder(name) is not None:
+                    return False
+                elif asked:
+                    return True
+                else:
+                    said = name
+            return self._website(said) is None and self._find_app(said) is None
+        if command.kind in WINDOW_COMMANDS and said not in THIS_WINDOW and not is_settings_request(said):
+            return self._find_app(said, command.kind in ("close", "switch")) is None
+        return False
+
+    def _ask(self, meant: Parsed, said: str, text: str) -> None:
+        """A popup asks whether `said` is meant. No voice: and nothing is done until "Yes"."""
+        self._report("asking about a guess")
+        self._question = _Question(meant, self._clock())
+        self._feedback.notify(f"Did you mean: {said}?", teach=text)
 
     def _await_note(self) -> None:
         self._note_next = False
